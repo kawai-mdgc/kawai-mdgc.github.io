@@ -1078,7 +1078,12 @@ ${tail}
   $('#reqLog')?.addEventListener('click',async()=>{try{await store.requestLogEdit(m,svc.id);toast('修正の許可を申請しました。承認をお待ちください');render();}catch(e){toast('申請に失敗しました：'+(e.message||e));}});
   $('#submitBtn')?.addEventListener('click',()=>submitReport(m,svc,r));
   $('#withdraw')?.addEventListener('click',async()=>{r.status='draft';await flush();renderKeep();toast('提出を取り下げました');});
-  $('#pdf1').onclick=()=>downloadReportPdf(svc,r,m);
+  $('#pdf1').onclick=()=>{   // 提出できない内容（入力もれ・はみ出し）のときは、PDFも保存できない
+    if(!['submitted','approved'].includes(effStatus(m,svc.id))){const e=validate(r);
+      if(e.length){window._tried=ui.month+'|'+ui.svc;if(V2(r))markV2(r);const box=$('#errs');
+        if(box){box.innerHTML=`<div class="errs">PDFを保存できません。以下を直してください。<ul>${e.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;box.scrollIntoView({behavior:'smooth'});}
+        toast('PDFを保存できません：'+e[0]);return;}}
+    downloadReportPdf(svc,r,m);};
   if(V2(r))markV2(r);
   draw(svc,r,m);
 }
