@@ -117,6 +117,9 @@ tr:last-child td{border-bottom:0}
 .page.v2 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 .page.v2 .g2s .it{margin-bottom:14px}
 .page.v2 .g2s .it:last-child{margin-bottom:0}
+.page.v2 .cbx{display:flex;gap:20px;align-items:flex-start}
+.page.v2 .cbx .chartbox{flex:none;width:273px}
+.page.v2 .cbx .tx.cm{margin-top:0;flex:1}
 .page.v2 .g3s .it{margin-bottom:12px}
 .page.v2 .g3s .it:last-child{margin-bottom:0}
 .page.v2 .g3 .it{display:grid;grid-template-columns:168px 1fr;gap:0 14px;margin-bottom:6px;align-items:start}
@@ -760,6 +763,8 @@ function v2Gap(r,L){
   box.remove();return free/(k.length-1);
 }
 /* 収まっているか＝セクションの間が、すべて18px以上あること（下の余白を食い込まないこと） */
+/* 自動の項目は、いちばんコンパクトな並び（横並び）で収まるかを見る */
+const v2Compact=r=>({u:r.updLay==='stack'?'stack':'side',p:r.planLay==='stack'?'stack':'side'});
 function v2Overflow(r,L){return v2Gap(r,L||V2_FIXED(r))<17.95;}
 function pageV2(svc,r,m){return pageV2Raw(svc,r,m,v2Resolve(r));}
 function pageV2Raw(svc,r,m,L){
@@ -777,7 +782,9 @@ function pageV2Raw(svc,r,m,L){
    <div class="bd">
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',L.u==='stack'))}
     ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります',L.p==='stack'))}
-    <div class="row2">${sec('直近の件数動向',chartV2(r,m,svc.color)+`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`)}${sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`)}</div>
+    ${(()=>{const stk=r.rowLay==='stack',cm=`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`,
+      c=sec('直近の件数動向',stk?`<div class="cbx">${chartV2(r,m,svc.color)}${cm}</div>`:chartV2(r,m,svc.color)+cm),a=sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`);
+      return stk?c+a:`<div class="row2">${c}${a}</div>`;})()}
     <div class="adv"><span class="bg">ワンポイント<br>アドバイス</span><p>${ph(r.advice,'入力してください')}</p></div>
     ${sec('運営者からのメッセージ',`<p class="mtx">${msg(r.message)}</p>`)}
     <div class="cr"><img src="${CHEKI2}" alt=""><div><div class="cap"><i></i>カスタマーサクセスの<b>手光/飯塚/留木</b>が作成しております！</div><div class="ct">管理画面の使い方や案件のことなど、お電話の際にお気軽にご相談ください。</div></div></div>
@@ -970,16 +977,17 @@ function viewEdit(){
   const get=k=>k.split('.').reduce((o,x)=>o[x],r);
   const inp=(label,k,max,rows,ph)=>{const v=get(k);return `<div class="f"><label><span>${label}</span>${cnt(v,max,k)}</label>${rows?`<textarea rows="${rows}" data-k="${k}" placeholder="${ph||''}">${esc(v)}</textarea>`:`<input type="text" data-k="${k}" value="${esc(v)}" placeholder="${ph||''}">`}</div>`;};
   const nShow=k=>{let l=0;r[k].forEach((x,i)=>{if(x.title||x.body)l=i+1;});return Math.min(3,Math.max(1,l,r['n_'+k]||0));};
-  const lay=(kind)=>{const k=kind==='updates'?'updLay':'planLay',v=r[k]||'auto',o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;return `<div class="f"><label><span>${kind==='updates'?'今月のプロダクトアップデート':'今後のアップデート予定'}の並べ方</span></label><select data-lay="${k}">${o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')}${o('side','横並び（2件は2列、3件は1行ずつ）')}${o('stack','縦並び（1列）')}</select></div>`;};
+  const lay=(kind)=>{const key={updates:'updLay',plans:'planLay',row:'rowLay'}[kind],v=r[key]||(kind==='row'?'side':'auto'),o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;
+    const name={updates:'今月のプロダクトアップデート',plans:'今後のアップデート予定',row:'直近の件数動向・広告動向'}[kind];
+    return `<div class="f sub"><label><span>${name}の並べ方</span></label><select data-lay="${key}">${kind==='row'?o('side','横並び（2列）')+o('stack','縦並び（1列）'):o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2件は2列、3件は1行ずつ）')+o('stack','縦並び（1列）')}</select></div>`;};
   const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const [cy0,cmo]=prevMonth(m).split('-').map(Number);r.chart??=['','','','','',''];
   const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc(r.chart[i])}"></label>`).join('')}</div></div>`;
   const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
-      <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}</div>
+      <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}${lay('row')}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
       <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ（書き出しの1文は太字になります）','message',limitForKey(r,'message'),7)}</div>
-      <div class="card"><h3>⑦ レイアウト <small>アップデートと予定が2件・3件のとき</small></h3>${lay('updates')}${lay('plans')}<p class="note" style="margin:0">「自動」は、まず縦並びにして、セクションの間が18px未満になるときは、予定、アップデートの順に横並びにします。</p></div>
       <p class="note">CS担当の写真・クレジットは固定です（入力不要）。</p>`:`      <div class="card"><h3>③ 直近の件数動向・広告動向 <small>短ければ自動で横並び</small></h3>
         ${inp('直近の件数動向','count',LIM.count,5)}${inp('直近の広告動向','ad',LIM.ad,5)}
         <div class="f"><label><span>レイアウト</span></label><select data-k="layout"><option value="auto">自動（余白が18px以下なら横並び）</option><option value="stack">すべて縦並び</option><option value="side">件数と広告動向を横並び</option><option value="side2">広告動向とアドバイスを横並び</option></select></div></div>
@@ -994,8 +1002,8 @@ function viewEdit(){
     ${lv==='member'?'<div class="viewonly">閲覧のみです。編集するには、ホームから「編集権限を申請する」を押してください。</div>':lv==='submitted'?'<div class="viewonly"><span>提出済みです。内容を直すときは、下の「提出を取り下げる」を押してください。</span></div>':lv==='log'?`<div class="viewonly"><span>過去号（ログ）です。修正できるのは、管理者とこの事業の事業部長だけです。</span>${myLogReq?'<b>修正の許可を申請中です。</b>':'<button class="btn sm pri" id="reqLog">修正の許可を申請する</button>'}</div>`:''}
     <div id="errs"></div>
     <div class="${locked?'locked':''}" id="fields">
-      <div class="card"><h3>① 今月のプロダクトアップデート状況 <small>最大3件</small></h3>${list('updates',limitForKey(r,'updates.0.title'),limBody(r,'updates'))}</div>
-      <div class="card"><h3>② 今後のプロダクトアップデート予定 <small>最大3件</small></h3>${list('plans',limitForKey(r,'plans.0.title'),limBody(r,'plans'))}</div>
+      <div class="card"><h3>① 今月のプロダクトアップデート状況 <small>最大3件</small></h3>${list('updates',limitForKey(r,'updates.0.title'),limBody(r,'updates'))}${V2(r)&&nShow('updates')>=2?lay('updates'):''}</div>
+      <div class="card"><h3>② 今後のプロダクトアップデート予定 <small>最大3件</small></h3>${list('plans',limitForKey(r,'plans.0.title'),limBody(r,'plans'))}${V2(r)&&nShow('plans')>=2?lay('plans'):''}</div>
 ${tail}
     </div>
     <div class="bar">
@@ -1007,10 +1015,15 @@ ${tail}
   </div>
   <div class="previewCol"><div class="lay" id="lay"></div><div id="pv"></div><button class="btn sm" id="pdf1">このサービスのPDFを保存</button></div>`;
   $('#back').onclick=()=>guardLeave(()=>{ui.tab=ui.back||'home';render();});
+  document.querySelectorAll('#fields textarea[data-k],#fields input[type=text][data-k]').forEach(el=>el.addEventListener('compositionend',()=>setTimeout(()=>el.dispatchEvent(new Event('input')),0)));
   document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';save();renderKeep();});
   const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
   document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=()=>{
-    const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=el.value;
+    const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];const lk=path[path.length-1],old=String(o[lk]??'');o[lk]=el.value;
+    if(V2(r)&&path[0]!=='chart'&&!(event&&event.isComposing)&&len(el.value)>len(old)&&v2Overflow(r,v2Compact(r))){   // ページがいっぱい：入る所までで止める（削る・直すのは自由）
+      const ch=[...el.value];let lo=len(old),hi=ch.length-1;if(lo>hi)lo=hi;
+      while(lo<hi){const mid=(lo+hi+1)>>1;o[lk]=ch.slice(0,mid).join('');if(v2Overflow(r,v2Compact(r)))hi=mid-1;else lo=mid;}
+      o[lk]=ch.slice(0,lo).join('');if(len(o[lk])<len(old))o[lk]=old;el.value=o[lk];toast('ここまでです。これ以上入れると、セクションの間が18pxを下回ります');}
     if(r.status==='empty')r.status='draft';
     r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
     document.querySelectorAll('#fields .cnt').forEach(c=>{const k=c.dataset.f,l=limitForKey(r,k),n=len(k.split('.').reduce((o,x)=>o[x],r));c.textContent=cntText(n,l);c.className='cnt '+cntCls(n,l);});
