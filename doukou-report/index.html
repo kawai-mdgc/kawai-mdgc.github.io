@@ -273,8 +273,8 @@ body.demo .demobar{display:flex}
 const OVER_RATE=1.3;
 /* 新デザイン（v2）：参考字数表（2027年1月号〜）。項目数ごとに 見出し／詳細 の字数が決まる */
 const V2=r=>!!r&&r.tpl==='v2';
-const V2T=[{t:40,b:200},{t:24,b:100},{t:15,b:45}];
-const LIM2={count:{s:100,h:100},ad:{s:270,h:270},advice:{s:100,h:100},message:{s:350,h:350}};   // 新デザインは、すべて「この字数まで」（超えると提出できない）
+const V2T=[{t:40,b:200,bh:204},{t:24,b:100,bh:128},{t:15,b:45,bh:45}];   // b＝目安の字数、bh＝入力できる最大（行数が増えない範囲）
+const LIM2={count:{s:100,h:128},ad:{s:270,h:288},advice:{s:100,h:106},message:{s:350,h:350}};   // s＝目安（超えるとオレンジ）、h＝最大（超えると赤で、提出できない）。h は「行数が増えない範囲」で決めている
 const V2_MAX_BR=3;   // メッセージの改行は3か所まで（4段落まで）
 const BASE2={fuyouhin:'assets/base-fuyouhin-v2.png?v=3'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
 const CHEKI2='assets/cheki-cs.png';
@@ -285,7 +285,7 @@ const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
 /* アップデート本文は、項目が少ないほど長く書ける（3項目なら100字程度／予定は65字程度） */
-function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){const b=V2T[n-1].b;return {s:b,h:b};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
+function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){const t=V2T[n-1];return {s:t.b,h:t.bh};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
 function limitForKey(r,k){
   const m=k.match(/^(updates|plans)\.\d+\.(title|body)$/);
   if(m)return m[2]==='title'?(V2(r)?{s:V2T[itemsOf(r,m[1])-1].t,h:V2T[itemsOf(r,m[1])-1].t}:m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
