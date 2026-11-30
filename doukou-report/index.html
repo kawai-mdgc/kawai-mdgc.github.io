@@ -278,7 +278,7 @@ const OVER_RATE=1.3;
 /* 新デザイン（v2）：参考字数表（2027年1月号〜）。項目数ごとに 見出し／詳細 の字数が決まる */
 const V2=r=>!!r&&r.tpl==='v2';
 const V2T=[{t:40,b:200,bh:204},{t:24,b:100,bh:128},{t:15,b:45,bh:45}];   // b＝目安の字数、bh＝入力できる最大（行数が増えない範囲）
-const LIM2={count:{s:100,h:128},ad:{s:270,h:352},advice:{s:100,h:106},message:{s:350,h:350}};   // s＝目安（超えるとオレンジ）、h＝最大（超えると赤で、提出できない）。h は「行数が増えない範囲」で決めている
+const LIM2={count:{s:100,h:Infinity,soft:true},ad:{s:270,h:Infinity,soft:true},advice:{s:100,h:Infinity,soft:true},message:{s:350,h:Infinity,soft:true}};   // 新デザインは、字数の上限を決めない。目安の字数を出すだけで、止めるのは「ページに収まらない（セクションの間が18px未満）」ときだけ
 
 /* 2件のときだけ、「縦並び（1列）」を選べる。縦並びは1列の幅を使えるので、見出しは50字まで */
 const v2stack=(r,kind)=>V2(r)&&itemsOf(r,kind)===2&&r[kind==='updates'?'updLay':'planLay']==='stack';
@@ -291,14 +291,14 @@ const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
 /* アップデート本文は、項目が少ないほど長く書ける（3項目なら100字程度／予定は65字程度） */
-function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){if(v2stack(r,kind))return {s:100,h:136};const t=V2T[n-1];return {s:t.b,h:t.bh};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
+function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){const t=V2T[n-1];return {s:t.b,h:Infinity,soft:true};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
 function limitForKey(r,k){
   const m=k.match(/^(updates|plans)\.\d+\.(title|body)$/);
-  if(m)return m[2]==='title'?(V2(r)?(v2stack(r,m[1])?{s:50,h:50}:{s:V2T[itemsOf(r,m[1])-1].t,h:V2T[itemsOf(r,m[1])-1].t}):m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
+  if(m)return m[2]==='title'?(V2(r)?{s:V2T[itemsOf(r,m[1])-1].t,h:Infinity,soft:true}:m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
   return V2(r)&&LIM2[k]?LIM2[k]:LIM[k];
 }
-const cntText=(n,l)=>l.s===l.h?`${n} / ${l.s}字以内`:`${n} / ${l.s}字程度（最大${l.h}）`;
-const cntCls=(n,l)=>n>l.h?'over':n>l.s?'warn':'';
+const cntText=(n,l)=>l.soft?`${n}字（目安 ${l.s}字）`:l.s===l.h?`${n} / ${l.s}字以内`:`${n} / ${l.s}字程度（最大${l.h}）`;
+const cntCls=(n,l)=>l.soft?'':n>l.h?'over':n>l.s?'warn':'';
 const STATUS = {empty:['未入力','st-empty'], draft:['入力中','st-draft'], submitted:['提出済み','st-submitted'], approved:['提出済み','st-submitted']};
 const LS = 'doukou-report-v5';
 
@@ -702,7 +702,7 @@ function validate(r){
   r.updates.forEach((x,i)=>{over(x.title,limitForKey(r,'updates.0.title'),`アップデート${i+1}の見出し`);over(x.body,limBody(r,'updates'),`アップデート${i+1}の本文`);});
   r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
   over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
-  if(V2(r)){if(v2Overflow(r))e.push('内容がページに収まりません。文字数や改行を減らしてください');}
+  if(V2(r)){if(v2Overflow(r))e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。文字数や改行を減らしてください');}
   if(V2(r)){const c=r.chart||[];if(c.length<6||c.some(v=>String(v).trim()===''||isNaN(Number(v))||Number(v)<0))e.push('直近6か月の依頼件数を、すべて数字で入力してください');}
   return e;
 }
@@ -748,16 +748,19 @@ function v2Resolve(r){
   const c={u:r.updLay||'auto',p:r.planLay||'auto'};
   if(c.u!=='auto'&&c.p!=='auto')return {u:c.u,p:c.p};
   const key='v2|'+bodyJson(r);if(LAYOUT_CACHE.has(key))return LAYOUT_CACHE.get(key);
-  const opt=k=>c[k]==='auto'?['stack','side']:[c[k]];let pick=null,last=null;
-  for(const u of opt('u')){for(const p of opt('p')){last={u,p};if(!v2Overflow(r,last)){pick=last;break;}}if(pick)break;}
-  pick=pick||last;if(LAYOUT_CACHE.size>300)LAYOUT_CACHE.clear();LAYOUT_CACHE.set(key,pick);return pick;
+  const cand=[{u:'stack',p:'stack'},{u:'stack',p:'side'},{u:'side',p:'side'},{u:'side',p:'stack'}].filter(x=>(c.u==='auto'||x.u===c.u)&&(c.p==='auto'||x.p===c.p));
+  const pick=cand.find(x=>!v2Overflow(r,x))||cand[cand.length>2?2:cand.length-1];
+  if(LAYOUT_CACHE.size>300)LAYOUT_CACHE.clear();LAYOUT_CACHE.set(key,pick);return pick;
 }
-function v2Overflow(r,L){
-  L=L||V2_FIXED(r);
+/* セクションの間（実測）。18px以上なら収まっている */
+function v2Gap(r,L){
   const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:595px;visibility:hidden';
-  document.body.appendChild(box);box.innerHTML=pageV2Raw({id:'fuyouhin',color:'#ffd400'},r,'2027-01',L);
-  const bd=box.querySelector('.bd'),over=bd.scrollHeight>bd.clientHeight+1;box.remove();return over;
+  document.body.appendChild(box);box.innerHTML=pageV2Raw({id:'fuyouhin',color:'#ffd400'},r,'2027-01',L||v2Resolve(r));
+  const bd=box.querySelector('.bd'),cs=getComputedStyle(bd),k=[...bd.children],free=bd.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-k.reduce((x,e)=>x+e.offsetHeight,0);
+  box.remove();return free/(k.length-1);
 }
+/* 収まっているか＝セクションの間が、すべて18px以上あること（下の余白を食い込まないこと） */
+function v2Overflow(r,L){return v2Gap(r,L||V2_FIXED(r))<17.95;}
 function pageV2(svc,r,m){return pageV2Raw(svc,r,m,v2Resolve(r));}
 function pageV2Raw(svc,r,m,L){
   const ph=(v,t)=>v?esc(v):`<span class="ph">${t}</span>`;
@@ -967,8 +970,8 @@ function viewEdit(){
   const get=k=>k.split('.').reduce((o,x)=>o[x],r);
   const inp=(label,k,max,rows,ph)=>{const v=get(k);return `<div class="f"><label><span>${label}</span>${cnt(v,max,k)}</label>${rows?`<textarea rows="${rows}" data-k="${k}" placeholder="${ph||''}">${esc(v)}</textarea>`:`<input type="text" data-k="${k}" value="${esc(v)}" placeholder="${ph||''}">`}</div>`;};
   const nShow=k=>{let l=0;r[k].forEach((x,i)=>{if(x.title||x.body)l=i+1;});return Math.min(3,Math.max(1,l,r['n_'+k]||0));};
-  const lay=(kind)=>{const k=kind==='updates'?'updLay':'planLay',v=r[k]||'auto',o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;return `<div class="f"><label><span>並べ方（2件・3件のとき）</span></label><select data-lay="${k}">${o('auto','自動（余白が18px以上あれば縦並び、足りなければ横並び）')}${o('side','横並び（2列）')}${o('stack','縦並び（1列）')}</select></div>`;};
-  const list=(kind,tl,bl)=>{const n=nShow(kind);return (V2(r)&&n>=2?lay(kind):'')+Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
+  const lay=(kind)=>{const k=kind==='updates'?'updLay':'planLay',v=r[k]||'auto',o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;return `<div class="f"><label><span>${kind==='updates'?'今月のプロダクトアップデート':'今後のアップデート予定'}の並べ方</span></label><select data-lay="${k}">${o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')}${o('side','横並び（2件は2列、3件は1行ずつ）')}${o('stack','縦並び（1列）')}</select></div>`;};
+  const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const [cy0,cmo]=prevMonth(m).split('-').map(Number);r.chart??=['','','','','',''];
   const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc(r.chart[i])}"></label>`).join('')}</div></div>`;
@@ -976,6 +979,7 @@ function viewEdit(){
       <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
       <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ（書き出しの1文は太字になります）','message',limitForKey(r,'message'),7)}</div>
+      <div class="card"><h3>⑦ レイアウト <small>アップデートと予定が2件・3件のとき</small></h3>${lay('updates')}${lay('plans')}<p class="note" style="margin:0">「自動」は、まず縦並びにして、セクションの間が18px未満になるときは、予定、アップデートの順に横並びにします。</p></div>
       <p class="note">CS担当の写真・クレジットは固定です（入力不要）。</p>`:`      <div class="card"><h3>③ 直近の件数動向・広告動向 <small>短ければ自動で横並び</small></h3>
         ${inp('直近の件数動向','count',LIM.count,5)}${inp('直近の広告動向','ad',LIM.ad,5)}
         <div class="f"><label><span>レイアウト</span></label><select data-k="layout"><option value="auto">自動（余白が18px以下なら横並び）</option><option value="stack">すべて縦並び</option><option value="side">件数と広告動向を横並び</option><option value="side2">広告動向とアドバイスを横並び</option></select></div></div>
@@ -1024,7 +1028,7 @@ ${tail}
 }
 function draw(svc,r,m){const box=$('#pv');if(!box)return;const w=Math.min($('.previewCol').clientWidth-40,520);
   box.innerHTML=scaled(pageHtml(svc,r,m),w);fitAll(box);
-  $('#lay').textContent=V2(r)?(()=>{const L=v2Resolve(r),t=x=>x==='stack'?'縦並び':'横並び';return `レイアウト：新デザイン（アップデート:${t(L.u)}／予定:${t(L.p)}）`;})()+(v2Overflow(r,v2Resolve(r))?' ／ ⚠ ページからはみ出しています。文字数や改行を減らしてください':''):`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
+  $('#lay').textContent=V2(r)?(()=>{const L=v2Resolve(r),t=x=>x==='stack'?'縦並び':'横並び';return `レイアウト：新デザイン（アップデート:${t(L.u)}／予定:${t(L.p)}）`;})()+(()=>{const g=v2Gap(r);return g<17.9?` ／ ⚠ セクションの間が${Math.floor(g)}pxです（18px以上必要）。文字数や改行を減らしてください`:` ／ セクションの間：${Math.floor(g)}px`;})():`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
 
 const BULK=`アップデート1: 見出し | 本文
 アップデート2: 見出し | 本文
