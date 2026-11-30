@@ -104,7 +104,6 @@ tr:last-child td{border-bottom:0}
 .page .msg p{margin:0;font-size:calc(10px*var(--k));line-height:1.8;white-space:pre-wrap}
 .page .ph{color:#bbb}
 .page.v2 .bd{padding:112px 24px 22px;justify-content:space-between;gap:18px}   /* 余白は最低18px。余った分は、すべてのセクションの間に均等に配る */
-.page.v2 .momask{position:absolute;left:468px;top:4px;width:76px;height:76px;background-image:var(--bgimg);background-size:5652px 842px;background-position:-4313px -4px;background-repeat:no-repeat}
 .page.v2 .mo{right:58px;top:18px;font-size:52px;line-height:52px;font-weight:800;color:#111}
 .page.v2 .sh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
 .page.v2 .sh::before{content:"";width:3px;height:11px;background:var(--c);flex:none}
@@ -276,8 +275,8 @@ const V2=r=>!!r&&r.tpl==='v2';
 const V2T=[{t:40,b:200,bh:204},{t:24,b:100,bh:128},{t:15,b:45,bh:45}];   // b＝目安の字数、bh＝入力できる最大（行数が増えない範囲）
 const LIM2={count:{s:100,h:128},ad:{s:270,h:288},advice:{s:100,h:106},message:{s:350,h:350}};   // s＝目安（超えるとオレンジ）、h＝最大（超えると赤で、提出できない）。h は「行数が増えない範囲」で決めている
 const V2_MAX_BR=3;   // メッセージの改行は3か所まで（4段落まで）
-const BASE2={fuyouhin:'assets/base-fuyouhin-v2.png?v=3'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
-const CHEKI2='assets/cheki-cs.png';
+const BASE2={fuyouhin:'assets/base-fuyouhin-v2b.webp'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
+const CHEKI2='assets/cheki-cs-hd.webp';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
 const baseOf=id=>String(id).split('~')[0];
 const svcById=id=>{const b=S.services.find(x=>x.id===baseOf(id));return b&&String(id).includes('~')?{...b,id,name:b.name+'（新デザイン）'}:b;};
@@ -753,7 +752,7 @@ function pageV2(svc,r,m){
     return `<b>${esc(a)}</b>${esc(b)}`;};
   const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
   return `<div class="page v2" style="${bg}--bgimg:url(${BASE2[baseOf(svc.id)]||''});--c:${svc.color};--tint:${svc.color}2e">
-   <i class="momask"></i><div class="mo">${Number(m.slice(5))}</div>
+   <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります'))}
     ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります'))}
