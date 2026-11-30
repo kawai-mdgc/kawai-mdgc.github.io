@@ -289,7 +289,7 @@ const LIM2={count:{s:100,h:Infinity,soft:true},ad:{s:270,h:Infinity,soft:true},a
 const v2stack=(r,kind)=>V2(r)&&itemsOf(r,kind)===2&&r[kind==='updates'?'updLay':'planLay']==='stack';
 /* ワンポイントアドバイスのラベルの色（背景／文字） */
 const V2_ADV={fuyouhin:['#FDD900','#000000'],osouji:['#46C9EF','#FFFFFF'],kaitori:['#18191E','#FFFFFF'],gaiheki:['#C487C8','#FFFFFF'],kaitai:['#4B585B','#FFFFFF']};
-const BASE2={osouji:'assets/base-osouji-v2.webp',fuyouhin:'assets/base-fuyouhin-v2b.webp',kaitori:'assets/base-kaitori-v2.webp',gaiheki:'assets/base-gaiheki-v2.webp',kaitai:'assets/base-kaitai-v2.webp'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
+const BASE2={osouji:'assets/base-osouji-v2-4k.png',fuyouhin:'assets/base-fuyouhin-v2-4k.png',kaitori:'assets/base-kaitori-v2-4k.png',gaiheki:'assets/base-gaiheki-v2-4k.png',kaitai:'assets/base-kaitai-v2-4k.png'};
 const CHEKI2='assets/cheki-cs-hd.webp';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
 const baseOf=id=>String(id).split('~')[0];
@@ -873,7 +873,7 @@ async function makeReportPdf(svc,r,m){
   try{
     fitAll(box);
     const page=box.querySelector('.page');page.style.boxShadow='none';
-    const canvas=await html2canvas(page,{scale:3,useCORS:true,backgroundColor:'#ffffff',logging:false});
+    const canvas=await html2canvas(page,{scale:4,useCORS:true,backgroundColor:'#ffffff',logging:false});
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({unit:'pt',format:[595,842],compress:true});
     pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,595,842);
