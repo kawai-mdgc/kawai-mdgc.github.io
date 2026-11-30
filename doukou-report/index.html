@@ -115,6 +115,8 @@ tr:last-child td{border-bottom:0}
 .page.v2 .it.sq h5{font-size:calc(9.5px*var(--k))}
 .page.v2 .it p{font-size:calc(8px*var(--k));color:#222}
 .page.v2 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.page.v2 .g2s .it{margin-bottom:14px}
+.page.v2 .g2s .it:last-child{margin-bottom:0}
 .page.v2 .g3 .it{display:grid;grid-template-columns:168px 1fr;gap:0 14px;margin-bottom:6px;align-items:start}
 .page.v2 .g3 .it h5{margin:0}
 .page.v2 .g3 .it:last-child{margin-bottom:0}
@@ -276,6 +278,8 @@ const V2=r=>!!r&&r.tpl==='v2';
 const V2T=[{t:40,b:200,bh:204},{t:24,b:100,bh:128},{t:15,b:45,bh:45}];   // b＝目安の字数、bh＝入力できる最大（行数が増えない範囲）
 const LIM2={count:{s:100,h:128},ad:{s:270,h:352},advice:{s:100,h:106},message:{s:350,h:350}};   // s＝目安（超えるとオレンジ）、h＝最大（超えると赤で、提出できない）。h は「行数が増えない範囲」で決めている
 
+/* 2件のときだけ、「縦並び（1列）」を選べる。縦並びは1列の幅を使えるので、見出しは50字まで */
+const v2stack=(r,kind)=>V2(r)&&itemsOf(r,kind)===2&&r[kind==='updates'?'updLay':'planLay']==='stack';
 const BASE2={osouji:'assets/base-osouji-v2.webp',fuyouhin:'assets/base-fuyouhin-v2b.webp',kaitori:'assets/base-kaitori-v2.webp',gaiheki:'assets/base-gaiheki-v2.webp',kaitai:'assets/base-kaitai-v2.webp'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
 const CHEKI2='assets/cheki-cs-hd.webp';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
@@ -285,10 +289,10 @@ const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
 /* アップデート本文は、項目が少ないほど長く書ける（3項目なら100字程度／予定は65字程度） */
-function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){const t=V2T[n-1];return {s:t.b,h:t.bh};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
+function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){if(v2stack(r,kind))return {s:100,h:136};const t=V2T[n-1];return {s:t.b,h:t.bh};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
 function limitForKey(r,k){
   const m=k.match(/^(updates|plans)\.\d+\.(title|body)$/);
-  if(m)return m[2]==='title'?(V2(r)?{s:V2T[itemsOf(r,m[1])-1].t,h:V2T[itemsOf(r,m[1])-1].t}:m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
+  if(m)return m[2]==='title'?(V2(r)?(v2stack(r,m[1])?{s:50,h:50}:{s:V2T[itemsOf(r,m[1])-1].t,h:V2T[itemsOf(r,m[1])-1].t}):m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
   return V2(r)&&LIM2[k]?LIM2[k]:LIM[k];
 }
 const cntText=(n,l)=>l.s===l.h?`${n} / ${l.s}字以内`:`${n} / ${l.s}字程度（最大${l.h}）`;
@@ -745,8 +749,8 @@ function pageV2(svc,r,m){
   const ph=(v,t)=>v?esc(v):`<span class="ph">${t}</span>`;
   const ups=r.updates.filter(x=>x.title||x.body),pls=r.plans.filter(x=>x.title||x.body);
   const sec=(t,inner)=>`<section><div class="sh"><span>${t}</span></div>${inner}</section>`;
-  const grp=(a,sq,emp)=>{const n=a.length;if(!n)return `<p class="tx">${ph('',emp)}</p>`;
-    return `<div class="g${n}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
+  const grp=(a,sq,emp,st)=>{const n=a.length;if(!n)return `<p class="tx">${ph('',emp)}</p>`;
+    return `<div class="g${n}${st&&n===2?'s':''}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
   const msg=t=>{if(!t)return ph('','入力してください');const i=t.indexOf('\n');let a,b;
     if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
     return `<b>${esc(a)}</b>${esc(b)}`;};
@@ -754,8 +758,8 @@ function pageV2(svc,r,m){
   return `<div class="page v2" style="${bg}--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
-    ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります'))}
-    ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります'))}
+    ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',r.updLay==='stack'))}
+    ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります',r.planLay==='stack'))}
     <div class="row2">${sec('直近の件数動向',chartV2(r,m,svc.color)+`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`)}${sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`)}</div>
     <div class="adv"><span class="bg">ワンポイント<br>アドバイス</span><p>${ph(r.advice,'入力してください')}</p></div>
     ${sec('運営者からのメッセージ',`<p class="mtx">${msg(r.message)}</p>`)}
@@ -949,7 +953,8 @@ function viewEdit(){
   const get=k=>k.split('.').reduce((o,x)=>o[x],r);
   const inp=(label,k,max,rows,ph)=>{const v=get(k);return `<div class="f"><label><span>${label}</span>${cnt(v,max,k)}</label>${rows?`<textarea rows="${rows}" data-k="${k}" placeholder="${ph||''}">${esc(v)}</textarea>`:`<input type="text" data-k="${k}" value="${esc(v)}" placeholder="${ph||''}">`}</div>`;};
   const nShow=k=>{let l=0;r[k].forEach((x,i)=>{if(x.title||x.body)l=i+1;});return Math.min(3,Math.max(1,l,r['n_'+k]||0));};
-  const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
+  const lay=(kind)=>{const k=kind==='updates'?'updLay':'planLay';return `<div class="f"><label><span>並べ方（2件のとき）</span></label><select data-lay="${k}"><option value=""${r[k]==='stack'?'':' selected'}>横並び（2列）</option><option value="stack"${r[k]==='stack'?' selected':''}>縦並び（1列）</option></select></div>`;};
+  const list=(kind,tl,bl)=>{const n=nShow(kind);return (V2(r)&&n===2?lay(kind):'')+Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const [cy0,cmo]=prevMonth(m).split('-').map(Number);r.chart??=['','','','','',''];
   const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc(r.chart[i])}"></label>`).join('')}</div></div>`;
@@ -984,6 +989,7 @@ ${tail}
   </div>
   <div class="previewCol"><div class="lay" id="lay"></div><div id="pv"></div><button class="btn sm" id="pdf1">このサービスのPDFを保存</button></div>`;
   $('#back').onclick=()=>guardLeave(()=>{ui.tab=ui.back||'home';render();});
+  document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';save();renderKeep();});
   const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
   document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=()=>{
     const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=el.value;
