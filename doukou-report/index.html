@@ -276,6 +276,10 @@ const V2T=[{t:40,b:200},{t:24,b:100},{t:15,b:45}];
 const LIM2={count:{s:100,h:Math.round(100*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const BASE2={fuyouhin:'assets/base-fuyouhin-v2.png'};
 const CHEKI2='assets/cheki-sample.png';
+/* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
+const baseOf=id=>String(id).split('~')[0];
+const svcById=id=>{const b=S.services.find(x=>x.id===baseOf(id));return b&&String(id).includes('~')?{...b,id,name:b.name+'（新デザイン）'}:b;};
+const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:[])]);
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
 /* アップデート本文は、項目が少ないほど長く書ける（3項目なら100字程度／予定は65字程度） */
@@ -318,7 +322,7 @@ function recalcRole(){if(!me)return;
   me.driveCheck=!!(me.driveCheckBase||me.heads.length);
   me.realCanEdit=!!(me.isAdmin||me.baseEditor||me.heads.length||access.editors.includes((me.email||'').toLowerCase()));me.canEdit=me.viewAs==='member'?false:me.realCanEdit;}
 /* 編集できるか：メンバーは閲覧のみ／提出済み（現在号）は「提出を取り下げる」まで触れない／ログ（過去号）は、管理者とその事業の事業部長と、許可をもらった人だけ */
-const isHead=id=>!!(me&&((!me.viewAs&&me.isAdmin)||(me.heads||[]).includes(id)));
+const isHead=id=>!!(me&&((!me.viewAs&&me.isAdmin)||(me.heads||[]).includes(baseOf(id))));
 const grantFor=(m,id)=>{const u=((logGrants[key(m,id)]||{}).grants||{})[ek(me&&me.email)];return !!(u&&u.until>Date.now());};
 function editLevel(m,id){
   if(!me||!me.canEdit)return 'member';
@@ -333,12 +337,12 @@ function buildNotifs(){
   const out=[];if(!me)return out;
   if(adminUI())requests.slice().sort((a,b)=>String(a.at)<String(b.at)?-1:1).forEach(x=>out.push({kind:'info',title:'編集権限の申請',text:`${x.name}さんが編集権限を申請しています。押すと内容を確認できます。`,go:{req:x.email}}));
   if(adminUI())notices.filter(n=>!n.resolved).forEach(n=>out.push({kind:'warn',diff:-1,title:`${n.issue||''} 18時：完了していない事業があります`,text:(n.lines||[]).join(' ／ ')+'　押すと確認済みにできます。',go:{notice:n.id}}));
-  if(driveOn())Object.keys(drive).sort().forEach(k=>{const x=drive[k],sv=S.services.find(v=>v.id===x.service);if(!sv||x.month<curIssue()||!inScope(x.service))return;
+  if(driveOn())Object.keys(drive).sort().forEach(k=>{const x=drive[k],sv=svcById(x.service);if(!sv||x.month<curIssue()||!inScope(x.service))return;
     const nm=`${sv.name} ${mShort(x.month)}`;
     if(x.result==='ok')out.push({list:true,kind:'done',diff:-99,mark:'☑',done:true,title:`${nm}：共有設定OK`,text:'Driveに格納され、「リンクを知っている全員」になっています。',go:{drive:k}});
     else out.push({list:true,kind:'warn',diff:-99,mark:'⚠',title:`${nm}：共有設定が必要です`,text:'Driveに格納されましたが、「リンクを知っている全員」になっていません。直すと、自動で消えます。',go:{drive:k}});});
-  editReqs.slice().sort((a,b)=>String(a.at)<String(b.at)?-1:1).forEach(x=>{if(!isHead(x.service))return;const sv=S.services.find(v=>v.id===x.service);if(sv)out.push({kind:'info',title:'ログの修正の許可の申請',text:`${x.name}さんが「${sv.name}」${mShort(x.month)}の修正の許可を申請しています。押すと内容を確認できます。`,go:{lreq:x.id}});});
-  Object.keys(logGrants).forEach(k=>{const g=logGrants[k],u=((g&&g.grants)||{})[ek(me.email)],sv=g&&S.services.find(v=>v.id===g.service);if(u&&u.until>Date.now()&&sv)out.push({kind:'info',title:'ログの修正が許可されました',text:`「${sv.name}」${mShort(g.month)}を、あと${Math.max(1,Math.ceil((u.until-Date.now())/3600000))}時間ほど修正できます。`,go:null});});
+  editReqs.slice().sort((a,b)=>String(a.at)<String(b.at)?-1:1).forEach(x=>{if(!isHead(x.service))return;const sv=svcById(x.service);if(sv)out.push({kind:'info',title:'ログの修正の許可の申請',text:`${x.name}さんが「${sv.name}」${mShort(x.month)}の修正の許可を申請しています。押すと内容を確認できます。`,go:{lreq:x.id}});});
+  Object.keys(logGrants).forEach(k=>{const g=logGrants[k],u=((g&&g.grants)||{})[ek(me.email)],sv=g&&svcById(g.service);if(u&&u.until>Date.now()&&sv)out.push({kind:'info',title:'ログの修正が許可されました',text:`「${sv.name}」${mShort(g.month)}を、あと${Math.max(1,Math.ceil((u.until-Date.now())/3600000))}時間ほど修正できます。`,go:null});});
   const dec=(access.decisions||{})[ek(me.email)];
   if(dec&&!readDecisions().includes(dec.at))out.push({kind:'info',title:dec.result==='approved'?'編集権限が承認されました':'編集権限の申請が却下されました',text:dec.result==='approved'?`${dec.by}さんが承認しました。押すと内容を確認できます。`:`${dec.by}さんが対応しました。押すと内容を確認できます。`,go:{decision:dec}});
   if(me.canEdit){
@@ -393,7 +397,7 @@ function showRequest(email){
   d.querySelector('#rqNo').onclick=()=>done(()=>store.reject(x.email),'却下しました');
 }
 /* Driveへの格納と、共有設定の確認（格納を記録する人／確認する人だけに表示） */
-const inScope=id=>!!(me&&(me.isAdmin||(me.heads||[]).includes(id)));   // 自分の事業部（管理者は全部）
+const inScope=id=>!!(me&&(me.isAdmin||(me.heads||[]).includes(baseOf(id))));   // 自分の事業部（管理者は全部）
 const driveOn=()=>!!(me&&!me.viewAs&&me.driveCheck);
 function driveChip(m,id){
   if(!driveOn()||!inScope(id))return '';const x=drive[key(m,id)];if(!x||x.result==='ok')return '';   // 共有OKのときは、カードに何も出さない
@@ -402,7 +406,7 @@ function driveChip(m,id){
 }
 function showLogReq(id){
   const x=editReqs.find(r=>r.id===id);if(!x){toast('この申請はすでに処理されています');return;}
-  const sv=S.services.find(v=>v.id===x.service);if(!sv)return;
+  const sv=svcById(x.service);if(!sv)return;
   const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:30;padding:20px';
   d.innerHTML=`<div class="card" style="width:min(460px,92vw);margin:0;padding:24px 22px"><h3 style="font-size:16px;margin-bottom:14px">ログの修正の許可</h3>
    <div style="display:grid;grid-template-columns:96px 1fr;gap:8px 10px;font-size:14px;margin-bottom:14px"><span class="note">申請した人</span><b>${esc(x.name)}</b><span class="note">メール</span><span>${esc(x.email)}</span><span class="note">事業部</span><span>${esc(sv.name)}</span><span class="note">号</span><span>${mLabel(x.month)}</span><span class="note">申請日時</span><span>${fmt(x.at)}</span></div>
@@ -416,7 +420,7 @@ function showLogReq(id){
 }
 function showDrive(k){
   const x=drive[k];if(!x){toast('この項目はすでに消えています');return;}
-  const sv=S.services.find(v=>v.id===x.service);if(!sv)return;
+  const sv=svcById(x.service);if(!sv)return;
   const ok=x.result==='ok';
   const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:30;padding:20px';
   d.innerHTML=`<div class="card" style="width:min(460px,92vw);margin:0;padding:24px 22px"><h3 style="font-size:16px;margin-bottom:14px">Driveの共有設定</h3>
@@ -501,7 +505,7 @@ function metaHtml(m,svc,r){const st=effStatus(m,svc.id);
 function histHtml(r){const l=(r.history||[]).filter(h=>HIST_SHOW.includes(h.action));
   return l.length?[...l].reverse().slice(0,12).map(h=>`${fmt(h.at)}　<b>${esc(h.by.name)}</b>　${ACT[h.action]||h.action}`).join('<br>'):'まだ履歴がありません（最初の入力から記録されます）';}
 function patchEditInfo(){
-  if(ui.tab!=='edit')return;const svc=S.services.find(x=>x.id===ui.svc);if(!svc)return;
+  if(ui.tab!=='edit')return;const svc=svcById(ui.svc);if(!svc)return;
   const r=peek(ui.month,svc.id),mt=document.querySelector('.form .meta'),h=document.querySelector('.form .hist');
   if(mt)mt.innerHTML=metaHtml(ui.month,svc,r);if(h)h.innerHTML=histHtml(r);
 }
@@ -737,7 +741,7 @@ function pageV2(svc,r,m){
   const msg=t=>{if(!t)return ph('','入力してください');const i=t.indexOf('\n');let a,b;
     if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
     return `<b>${esc(a)}</b>${esc(b)}`;};
-  const bg=BASE2[svc.id]?`background-image:url(${BASE2[svc.id]});`:'';
+  const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
   return `<div class="page v2" style="${bg}--c:${svc.color};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
@@ -781,7 +785,7 @@ async function ensurePdfLibs(){
 }
 async function makeReportPdf(svc,r,m){
   await ensurePdfLibs();
-  for(const u of (V2(r)?[BASE2[svc.id],CHEKI2]:[svc.base]))if(u)await new Promise(res=>{const i=new Image();i.onload=i.onerror=res;i.src=u;});
+  for(const u of (V2(r)?[BASE2[baseOf(svc.id)],CHEKI2]:[svc.base]))if(u)await new Promise(res=>{const i=new Image();i.onload=i.onerror=res;i.src=u;});
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   const box=document.createElement('div');
   box.style.cssText='position:fixed;left:-10000px;top:0;width:595px;height:842px;background:#fff';
@@ -823,7 +827,7 @@ let logPath={y:null,s:null};
 function viewHome(){
   const ents=[];
   const cur=curIssue();
-  Object.keys(S.reports).filter(m=>m>=cur).sort().reverse().forEach(m=>S.services.forEach(s=>{if(S.reports[m][s.id])ents.push({m,s});}));
+  Object.keys(S.reports).filter(m=>m>=cur).sort().reverse().forEach(m=>svcList().forEach(s=>{if(S.reports[m][s.id])ents.push({m,s});}));
   const missing=S.services.filter(s=>!['submitted','approved'].includes(((S.reports[cur]||{})[s.id]||{}).status));
   const can=me.canEdit;
   const card=({m,s})=>{const st=effStatus(m,s.id),r=peek(m,s.id),canDel=can&&!['submitted','approved'].includes(st);   // 提出済みは削除もできない（取り下げてから）
@@ -843,20 +847,20 @@ function viewHome(){
   document.querySelectorAll('.hc[data-open]').forEach(c=>c.onclick=e=>{if(e.target.closest('.more,.cmenu'))return;const [m,id]=c.dataset.open.split('|');openReport(m,id);});
   document.querySelectorAll('[data-more]').forEach(b=>b.onclick=e=>{e.stopPropagation();const menu=document.querySelector(`[data-menu="${b.dataset.more}"]`),was=menu.classList.contains('open');document.querySelectorAll('.cmenu.open').forEach(x=>x.classList.remove('open'));if(!was)menu.classList.add('open');});
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=e=>{e.stopPropagation();const [m,id]=b.dataset.rm.split('|');
-    if(confirm(`${S.services.find(x=>x.id===id).name}（${mLabel(m)}）を削除します。元に戻せません。よろしいですか？`)){delete S.reports[m][id];if(!Object.keys(S.reports[m]).length)delete S.reports[m];save();refreshMonths();render();}});
+    if(confirm(`${svcById(id).name}（${mLabel(m)}）を削除します。元に戻せません。よろしいですか？`)){delete S.reports[m][id];if(!Object.keys(S.reports[m]).length)delete S.reports[m];save();refreshMonths();render();}});
 }
 
 /* ---------- ログ（過去号アーカイブ：年 → 事業部 → 各月） ---------- */
 function viewLog(){
-  const past=[];Object.keys(S.reports).filter(isPast).sort().reverse().forEach(m=>S.services.forEach(s=>{if(S.reports[m][s.id])past.push({m,s,y:m.slice(0,4)});}));
-  const svcName=id=>((S.services.find(x=>x.id===id)||{}).name||'');
+  const past=[];Object.keys(S.reports).filter(isPast).sort().reverse().forEach(m=>svcList().forEach(s=>{if(S.reports[m][s.id])past.push({m,s,y:m.slice(0,4)});}));
+  const svcName=id=>((svcById(id)||{}).name||'');
   const crumbs=`<div style="display:flex;gap:6px;align-items:center;margin-bottom:16px;flex-wrap:wrap;font-weight:600">
     <button class="btn sm" data-lg="root">📁 ログ</button>${logPath.s?`<span>›</span><button class="btn sm" data-lg="svc">📁 ${esc(svcName(logPath.s))}</button>`:''}${logPath.y?`<span>›</span><span>📁 ${logPath.y}年</span>`:''}</div>`;
   const folder=(label,sub,attr,dot)=>`<button class="gcell" ${attr} style="border:0;cursor:pointer;padding:24px 14px;font:inherit"><div style="font-size:44px;line-height:1">📁</div><div style="font-weight:700">${dot?`<span class="dot" style="background:${dot};display:inline-block;margin-right:6px"></span>`:''}${label}</div><div class="note">${sub}</div></button>`;
   let body='';
   if(!past.length) body='<div class="card" style="text-align:center;padding:48px"><p class="note">過去号はまだありません。号が変わると、ここに事業部別・年別で自動保管されます。</p></div>';
   else if(!logPath.s){
-    body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${S.services.filter(s=>past.some(p=>p.s.id===s.id)).map(s=>folder(esc(s.name),past.filter(p=>p.s.id===s.id).length+'件',`data-ls="${s.id}"`,s.color)).join('')}</div>`;
+    body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${svcList().filter(s=>past.some(p=>p.s.id===s.id)).map(s=>folder(esc(s.name),past.filter(p=>p.s.id===s.id).length+'件',`data-ls="${s.id}"`,s.color)).join('')}</div>`;
   } else if(!logPath.y){
     const inS=past.filter(p=>p.s.id===logPath.s),ys=[...new Set(inS.map(p=>p.y))].sort();
     body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${ys.map(y=>folder(y+'年',inS.filter(p=>p.y===y).length+'件',`data-ly="${y}"`)).join('')}</div>`;
@@ -874,25 +878,24 @@ function viewLog(){
   document.querySelectorAll('[data-ly]').forEach(b=>b.onclick=()=>{logPath.y=b.dataset.ly;render();});
   document.querySelectorAll('.hc[data-open]').forEach(c=>c.onclick=e=>{if(e.target.closest('.more,.cmenu'))return;const [m,id]=c.dataset.open.split('|');openReport(m,id,'log');});
   document.querySelectorAll('[data-more]').forEach(b=>b.onclick=e=>{e.stopPropagation();const menu=document.querySelector(`[data-menu="${b.dataset.more}"]`),was=menu.classList.contains('open');document.querySelectorAll('.cmenu.open').forEach(x=>x.classList.remove('open'));if(!was)menu.classList.add('open');});
-  document.querySelectorAll('[data-lp]').forEach(b=>b.onclick=e=>{e.stopPropagation();const [m,id]=b.dataset.lp.split('|');const sv=S.services.find(x=>x.id===id);downloadReportPdf(sv,peek(m,id),m);});
+  document.querySelectorAll('[data-lp]').forEach(b=>b.onclick=e=>{e.stopPropagation();const [m,id]=b.dataset.lp.split('|');const sv=svcById(id);downloadReportPdf(sv,peek(m,id),m);});
 }
 function openReport(m,id,from){ui.back=from||'home';ui.month=m;ui.svc=id;ui.tab='edit';refreshMonths();render();}
 function newDialog(preSvc,copyFrom){
   const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9;overflow:auto;padding:20px';
   const cur=curIssue(),has=id=>!!(S.reports[cur]||{})[id];   // 対象月にすでに作成済みか
-  const tplOf=id=>((S.reports[cur]||{})[id]||{}).tpl==='v2'?'2':'';
   let sel=preSvc&&!has(preSvc)?preSvc+'|':(S.services.find(x=>!has(x.id))||{}).id;sel=sel?(sel.includes('|')?sel:sel+'|'):null;
   d.innerHTML=`<div class="card" style="width:min(720px,94vw);margin:0"><h3>${copyFrom?'レポートを複製':'新規作成'} <small>テンプレートを選択</small></h3>
-   <div id="tp" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px">${S.services.flatMap(s=>[[s,''],...(BASE2[s.id]?[[s,'2']]:[])]).map(([s,v])=>{const ex=has(s.id)&&tplOf(s.id)===v;return `<button class="btn ${ex?'ex':''}" data-s="${s.id}|${v}" data-ex="${ex?1:0}" style="padding:8px;display:grid;gap:6px;justify-items:center"><span class="tw"><span class="tz">${scaled(pageHtml(s,ex?S.reports[cur][s.id]:emptyReport(v?'v2':undefined),ex?cur:ui.month),90)}</span>${ex?'<span class="tov">編集する</span>':''}</span><span style="font-size:12px">${esc(s.name)}${v?'<br><b style="color:#d97706">新デザイン</b>':''}</span></button>`;}).join('')}</div>
+   <div id="tp" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px">${S.services.flatMap(s=>[[s,''],...(BASE2[s.id]?[[s,'2']]:[])]).map(([s,v])=>{const vid=s.id+(v?'~2':''),ex=has(vid);return `<button class="btn ${ex?'ex':''}" data-s="${s.id}|${v}" data-ex="${ex?1:0}" style="padding:8px;display:grid;gap:6px;justify-items:center"><span class="tw"><span class="tz">${scaled(pageHtml(s,ex?S.reports[cur][vid]:emptyReport(v?'v2':undefined),ex?cur:ui.month),90)}</span>${ex?'<span class="tov">編集する</span>':''}</span><span style="font-size:12px">${esc(s.name)}${v?'<br><b style="color:#d97706">新デザイン</b>':''}</span></button>`;}).join('')}</div>
    <div class="f"><label><span>対象月</span></label><input type="text" id="nm" value="${mLabel(cur)}" disabled style="width:100%;background:#f3f4f6;color:#9ca3af;border-color:#e5e7eb;cursor:not-allowed;-webkit-text-fill-color:#9ca3af"></div>
    <div class="bar"><span class="spacer"></span><button class="btn" id="nc">キャンセル</button><button class="btn pri" id="ng">作成して入力へ</button></div></div>`;
   document.body.appendChild(d);
   const mark=()=>{d.querySelectorAll('[data-s]').forEach(b=>b.style.outline=b.dataset.s===sel?'2px solid #1b1b1b':'none');d.querySelector('#ng').disabled=!sel;};
-  d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.ex==='1'){d.remove();openReport(cur,b.dataset.s.split('|')[0]);return;}   // 作成済みのものは、押すとそのまま編集へ
+  d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.ex==='1'){d.remove();const [i0,w0]=b.dataset.s.split('|');openReport(cur,i0+(w0?'~2':''));return;}   // 作成済みのものは、押すとそのまま編集へ
     sel=b.dataset.s;mark();});mark();
   d.querySelector('#nc').onclick=()=>d.remove();
   d.querySelector('#ng').onclick=()=>{
-    const m=cur;if(!sel)return;const [id0,v0]=sel.split('|');sel=id0;
+    const m=cur;if(!sel)return;const [id0,v0]=sel.split('|');sel=id0+(v0?'~2':'');
     if((S.reports[m]||{})[sel]){d.remove();toast('すでに作成済みです。開きます');openReport(m,sel);return;}
     let r=emptyReport(v0==='2'?'v2':undefined);
     if(copyFrom){const src=peek(copyFrom,sel);
@@ -917,7 +920,7 @@ async function submitReport(m,svc,r){
 }
 /* 提出前に入力画面から出ようとしたら確認する */
 function guardLeave(next){
-  const svc=ui.tab==='edit'&&me&&me.canEdit?S.services.find(x=>x.id===ui.svc):null,r=svc&&(S.reports[ui.month]||{})[svc.id],st=svc&&effStatus(ui.month,svc.id);
+  const svc=ui.tab==='edit'&&me&&me.canEdit?svcById(ui.svc):null,r=svc&&(S.reports[ui.month]||{})[svc.id],st=svc&&effStatus(ui.month,svc.id);
   if(!svc||!r||['submitted','approved','empty'].includes(st)){next();return;}
   const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:30;padding:20px';
   d.innerHTML=`<div class="card" style="width:min(420px,92vw);margin:0;text-align:center;padding:26px 22px"><h3 style="justify-content:center;font-size:16px;margin-bottom:8px">まだ提出できていません</h3>
@@ -929,7 +932,7 @@ function guardLeave(next){
   d.querySelector('#lvSubmit').onclick=async()=>{d.remove();if(await submitReport(ui.month,svc,r))next();};
 }
 function viewEdit(){
-  const m=ui.month,svc=S.services.find(s=>s.id===ui.svc)||S.services[0];ui.svc=svc.id;
+  const m=ui.month,svc=svcById(ui.svc)||S.services[0];ui.svc=svc.id;
   const r=getReport(m,svc.id),st=effStatus(m,svc.id);
   const lv=editLevel(m,svc.id),locked=lv!=='yes';
   const myLogReq=lv==='log'&&editReqs.find(x=>x.month===m&&x.service===svc.id&&String(x.email).toLowerCase()===(me.email||'').toLowerCase());
@@ -1097,7 +1100,7 @@ function viewSpec(){
 
 function init(){ui.month=curIssue();ui.svc=S.services[0].id;ui.tab='home';render();}
 function refreshMonths(){}
-window.addEventListener('resize',()=>{if(ui.tab==='edit'){const s=S.services.find(x=>x.id===ui.svc);if(s)draw(s,getReport(ui.month,s.id),ui.month);}});
+window.addEventListener('resize',()=>{if(ui.tab==='edit'){const s=svcById(ui.svc);if(s)draw(s,getReport(ui.month,s.id),ui.month);}});
 boot();
 </script>
 </body>
