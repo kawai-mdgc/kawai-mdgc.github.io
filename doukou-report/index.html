@@ -104,7 +104,7 @@ tr:last-child td{border-bottom:0}
 .page .msg p{margin:0;font-size:calc(10px*var(--k));line-height:1.8;white-space:pre-wrap}
 .page .ph{color:#bbb}
 .page.v2 .bd{padding:112px 24px 22px;justify-content:space-between;gap:18px}   /* 余白は最低18px。余った分は、すべてのセクションの間に均等に配る */
-.page.v2 .mo{right:58px;top:18px;font-size:52px;line-height:52px;font-weight:800;color:#111}
+.page.v2 .mo{right:58px;top:18px;font-size:52px;line-height:52px;font-weight:800;color:var(--ink2,#111)}
 .page.v2 .sh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
 .page.v2 .sh::before{content:"";width:3px;height:11px;background:var(--c);flex:none}
 .page.v2 .sh::after{content:"";flex:1;height:0;border-bottom:1px solid #cfcfcf}
@@ -276,7 +276,7 @@ const V2=r=>!!r&&r.tpl==='v2';
 const V2T=[{t:40,b:200,bh:204},{t:24,b:100,bh:128},{t:15,b:45,bh:45}];   // b＝目安の字数、bh＝入力できる最大（行数が増えない範囲）
 const LIM2={count:{s:100,h:128},ad:{s:270,h:352},advice:{s:100,h:106},message:{s:350,h:350}};   // s＝目安（超えるとオレンジ）、h＝最大（超えると赤で、提出できない）。h は「行数が増えない範囲」で決めている
 
-const BASE2={fuyouhin:'assets/base-fuyouhin-v2b.webp'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
+const BASE2={osouji:'assets/base-osouji-v2.webp',fuyouhin:'assets/base-fuyouhin-v2b.webp',kaitori:'assets/base-kaitori-v2.webp',gaiheki:'assets/base-gaiheki-v2.webp',kaitai:'assets/base-kaitai-v2.webp'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
 const CHEKI2='assets/cheki-cs-hd.webp';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
 const baseOf=id=>String(id).split('~')[0];
@@ -751,7 +751,7 @@ function pageV2(svc,r,m){
     if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
     return `<b>${esc(a)}</b>${esc(b)}`;};
   const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
-  return `<div class="page v2" style="${bg}--bgimg:url(${BASE2[baseOf(svc.id)]||''});--c:${svc.color};--tint:${svc.color}2e">
+  return `<div class="page v2" style="${bg}--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります'))}
