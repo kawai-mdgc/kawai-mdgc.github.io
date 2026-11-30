@@ -117,6 +117,8 @@ tr:last-child td{border-bottom:0}
 .page.v2 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 .page.v2 .g2s .it{margin-bottom:14px}
 .page.v2 .g2s .it:last-child{margin-bottom:0}
+.bad{border-color:#c8341f!important;background:#fdeceb!important}
+.card.badcard{border-color:#e8a29a;background:#fff7f6}
 .page.v2 .cbx{display:flex;gap:20px;align-items:flex-start}
 .page.v2 .cbx .chartbox{flex:none;width:273px}
 .page.v2 .cbx .tx.cm{margin-top:0;flex:1}
@@ -763,7 +765,7 @@ function v2Gap(r,L){
   const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:595px;visibility:hidden';
   document.body.appendChild(box);box.innerHTML=pageV2Raw({id:'fuyouhin',color:'#ffd400'},r,'2027-01',L||v2Resolve(r));
   const bd=box.querySelector('.bd'),cs=getComputedStyle(bd),k=[...bd.children],free=bd.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-k.reduce((x,e)=>x+e.offsetHeight,0);
-  box.remove();return free/(k.length-1);
+  box.remove();v2Gap.last={free,k:k.length};return free/(k.length-1);
 }
 /* 収まっているか＝セクションの間が、すべて18px以上あること（下の余白を食い込まないこと） */
 /* 自動の項目は、いちばんコンパクトな並び（横並び）で収まるかを見る */
@@ -778,9 +780,30 @@ function v2Culprits(r){
   const rows=keys.map(k=>{const n=len(String(k.split('.').reduce((o,x)=>o[x],r)||'')),l=limitForKey(r,k);return {k,n,s:l.s,ratio:n/l.s};}).filter(x=>x.n>x.s).sort((a,b)=>b.ratio-a.ratio);
   const red=rows.filter(x=>x.ratio>=1.15);return red.length?red:rows.slice(0,1);
 }
+/* 「項目を1件減らすと、どれだけ増やせるか」 */
+function v2RemoveHints(r){
+  const out=[],L=v2Compact(r),g0=v2Gap(r,L),f0=v2Gap.last.free;
+  [['updates','今月のアップデート'],['plans','今後のアップデート予定']].forEach(([kind,name])=>{
+    const n=itemsOf(r,kind);if(n<2)return;
+    const c=structuredClone(r);c[kind].splice(n-1,1);c[kind].push({title:'',body:''});c['n_'+kind]=n-1;
+    const g1=v2Gap(c,L),f1=v2Gap.last.free,freed=Math.round(f1-f0),chars=Math.max(0,Math.round(freed/12.8*60/10)*10);
+    out.push(`・${name}を1件減らす（${n}件→${n-1}件）と、約${freed}px（文章で約${chars}字ぶん）ゆとりができます${g1>=17.95?'。これで収まります':''}`);});
+  return out;
+}
 function markV2(r){
   const red=v2Culprits(r),mp=new Map(red.map(x=>[x.k,x]));
   document.querySelectorAll('#fields .cnt').forEach(c=>{const x=mp.get(c.dataset.f);if(x){c.className='cnt over';c.textContent=`${x.n}字（目安${x.s}字を${x.n-x.s}字超過）`;}});
+  document.querySelectorAll('#fields .bad').forEach(e=>e.classList.remove('bad'));document.querySelectorAll('#fields .badcard').forEach(e=>e.classList.remove('badcard'));
+  const flag=k=>{document.querySelectorAll(`#fields [data-k="${k}"]`).forEach(e=>{e.classList.add('bad');const cd=e.closest('.card');if(cd)cd.classList.add('badcard');});};
+  red.forEach(x=>flag(x.k));
+  if(window._tried===ui.month+'|'+ui.svc){   // 提出を試したあとは、足りない項目・数字になっていない項目も赤くする
+    (r.chart||[]).forEach((v,i)=>{if(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)flag('chart.'+i);});
+    ['count','ad','advice','message'].forEach(k=>{if(!String(r[k]||'').trim())flag(k);});
+    [['updates','updates.0'],['plans','plans.0']].forEach(([k,p])=>{if(!r[k].some(x=>x.title.trim()&&x.body.trim())){flag(p+'.title');flag(p+'.body');}
+      r[k].forEach((x,i)=>{if(!!x.title.trim()!==!!x.body.trim()){flag(k+'.'+i+(x.title.trim()?'.body':'.title'));}});});
+  }
+  const box=document.getElementById('v2hint');
+  if(box){if(!V2(r)||!v2Overflow(r,v2Compact(r)))box.innerHTML='';else{const h=v2RemoveHints(r);box.innerHTML=`<div class="errs" style="margin:0 0 12px">⚠ セクションの間が18px未満です。赤い項目を減らしてください。${h.length?'<br>'+h.join('<br>'):''}</div>`;}}
   return red;
 }
 function v2Overflow(r,L){return v2Gap(r,L||V2_FIXED(r))<17.95;}
@@ -963,6 +986,7 @@ function nextMonth(m){const [y,mo]=m.split('-').map(Number),d=new Date(y,mo,1);r
 async function submitReport(m,svc,r){
   const e=validate(r);
   if(e.length){
+    window._tried=ui.month+'|'+ui.svc;if(V2(r)&&ui.tab==='edit')markV2(r);
     const box=$('#errs');
     if(box){box.innerHTML=`<div class="errs">提出できません。以下を直してください。<ul>${e.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;box.scrollIntoView({behavior:'smooth'});}
     else toast('提出できません：'+e[0]);
@@ -1019,6 +1043,7 @@ function viewEdit(){
     ${r.note?`<div class="errs">差し戻しコメント：${esc(r.note)}</div>`:''}
     ${lv==='member'?'<div class="viewonly">閲覧のみです。編集するには、ホームから「編集権限を申請する」を押してください。</div>':lv==='submitted'?'<div class="viewonly"><span>提出済みです。内容を直すときは、下の「提出を取り下げる」を押してください。</span></div>':lv==='log'?`<div class="viewonly"><span>過去号（ログ）です。修正できるのは、管理者とこの事業の事業部長だけです。</span>${myLogReq?'<b>修正の許可を申請中です。</b>':'<button class="btn sm pri" id="reqLog">修正の許可を申請する</button>'}</div>`:''}
     <div id="errs"></div>
+    <div id="v2hint"></div>
     <div class="${locked?'locked':''}" id="fields">
       <div class="card"><h3>① 今月のプロダクトアップデート状況 <small>最大3件</small></h3>${list('updates',limitForKey(r,'updates.0.title'),limBody(r,'updates'))}${V2(r)&&nShow('updates')>=2?lay('updates'):''}</div>
       <div class="card"><h3>② 今後のプロダクトアップデート予定 <small>最大3件</small></h3>${list('plans',limitForKey(r,'plans.0.title'),limBody(r,'plans'))}${V2(r)&&nShow('plans')>=2?lay('plans'):''}</div>
@@ -1033,7 +1058,10 @@ ${tail}
   </div>
   <div class="previewCol"><div class="lay" id="lay"></div><div id="pv"></div><button class="btn sm" id="pdf1">このサービスのPDFを保存</button></div>`;
   $('#back').onclick=()=>guardLeave(()=>{ui.tab=ui.back||'home';render();});
-  document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';save();renderKeep();});
+  document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';
+    r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
+    document.querySelectorAll('#fields .cnt').forEach(c=>{const k=c.dataset.f,l=limitForKey(r,k),n=len(k.split('.').reduce((o,x)=>o[x],r));c.textContent=cntText(n,l);c.className='cnt '+cntCls(n,l);});
+    if(V2(r))markV2(r);draw(svc,r,m);});
   const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
   document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=()=>{
     const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=el.value;
