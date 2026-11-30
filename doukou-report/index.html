@@ -103,8 +103,9 @@ tr:last-child td{border-bottom:0}
 .page .msg .lb i.r{transform:rotate(24deg)}
 .page .msg p{margin:0;font-size:calc(10px*var(--k));line-height:1.8;white-space:pre-wrap}
 .page .ph{color:#bbb}
-.page.v2 .bd{padding:112px 24px 14px;justify-content:flex-start;gap:16px}
-.page.v2 .mo{right:52px;top:22px;font-size:60px;line-height:60px;font-weight:800;color:#111}
+.page.v2 .bd{padding:98px 24px 14px;justify-content:flex-start;gap:18px}
+.page.v2 .momask{position:absolute;left:468px;top:4px;width:76px;height:76px;background-image:var(--bgimg);background-size:5652px 842px;background-position:-4313px -4px;background-repeat:no-repeat}
+.page.v2 .mo{right:58px;top:9px;font-size:76px;line-height:76px;font-weight:800;color:#111}
 .page.v2 .sh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
 .page.v2 .sh::before{content:"";width:3px;height:11px;background:var(--c);flex:none}
 .page.v2 .sh::after{content:"";flex:1;height:0;border-bottom:1px solid #cfcfcf}
@@ -751,8 +752,8 @@ function pageV2(svc,r,m){
     if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
     return `<b>${esc(a)}</b>${esc(b)}`;};
   const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
-  return `<div class="page v2" style="${bg}--c:${svc.color};--tint:${svc.color}2e">
-   <div class="mo">${Number(m.slice(5))}</div>
+  return `<div class="page v2" style="${bg}--bgimg:url(${BASE2[baseOf(svc.id)]||''});--c:${svc.color};--tint:${svc.color}2e">
+   <i class="momask"></i><div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります'))}
     ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります'))}
