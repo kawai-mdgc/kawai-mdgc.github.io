@@ -276,7 +276,7 @@ const V2=r=>!!r&&r.tpl==='v2';
 const V2T=[{t:40,b:200},{t:24,b:100},{t:15,b:45}];
 const LIM2={count:{s:100,h:100},ad:{s:270,h:270},advice:{s:100,h:100},message:{s:350,h:350}};   // 新デザインは、すべて「この字数まで」（超えると提出できない）
 const V2_MAX_BR=3;   // メッセージの改行は3か所まで（4段落まで）
-const BASE2={fuyouhin:'assets/base-fuyouhin-v2.png'};
+const BASE2={fuyouhin:'assets/base-fuyouhin-v2.png?v=3'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
 const CHEKI2='assets/cheki-sample.png';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
 const baseOf=id=>String(id).split('~')[0];
