@@ -705,7 +705,7 @@ function validate(r){
   r.updates.forEach((x,i)=>{over(x.title,limitForKey(r,'updates.0.title'),`アップデート${i+1}の見出し`);over(x.body,limBody(r,'updates'),`アップデート${i+1}の本文`);});
   r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
   over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
-  if(V2(r)){if(v2Overflow(r))e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。文字数や改行を減らしてください');}
+  if(V2(r)){if(v2Overflow(r)){const nm=v2Culprits(r).map(x=>v2Name(x.k));e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。'+(nm.length?nm.join('、')+'を減らしてください':'文字数や改行を減らしてください'));}}
   if(V2(r)){const c=r.chart||[];if(c.length<6||c.some(v=>String(v).trim()===''||isNaN(Number(v))||Number(v)<0))e.push('直近6か月の依頼件数を、すべて数字で入力してください');}
   return e;
 }
@@ -746,13 +746,16 @@ function chartV2(r,m,col){
 }
 /* 新デザインが1ページに収まるかを、画面に出さずに測る */
 /* 並べ方：「自動」は、縦並び（1列）を優先し、セクションの間が18px未満になるなら、横並び（2列／3件はコンパクトな1行ずつ）にする */
-const V2_FIXED=r=>({u:r.updLay==='stack'?'stack':'side',p:r.planLay==='stack'?'stack':'side'});
+const V2_FIXED=r=>({u:r.updLay==='stack'?'stack':'side',p:r.planLay==='stack'?'stack':'side',a:r.rowLay==='stack'?'stack':'side'});
 function v2Resolve(r){
-  const c={u:r.updLay||'auto',p:r.planLay||'auto'};
-  if(c.u!=='auto'&&c.p!=='auto')return {u:c.u,p:c.p};
+  const c={u:r.updLay||'auto',p:r.planLay||'auto',a:r.rowLay||'auto'};
+  if(c.u!=='auto'&&c.p!=='auto'&&c.a!=='auto')return {u:c.u,p:c.p,a:c.a};
   const key='v2|'+bodyJson(r);if(LAYOUT_CACHE.has(key))return LAYOUT_CACHE.get(key);
-  const cand=[{u:'stack',p:'stack'},{u:'stack',p:'side'},{u:'side',p:'side'},{u:'side',p:'stack'}].filter(x=>(c.u==='auto'||x.u===c.u)&&(c.p==='auto'||x.p===c.p));
-  const pick=cand.find(x=>!v2Overflow(r,x))||cand[cand.length>2?2:cand.length-1];
+  /* ゆとりのある並びから順に試す。足りないときは、下のセクション（④③）→ ② → ① の順にコンパクトにする */
+  const cand=[{u:'stack',p:'stack',a:'stack'},{u:'stack',p:'stack',a:'side'},{u:'stack',p:'side',a:'side'},{u:'side',p:'side',a:'side'}].filter(x=>(c.u==='auto'||x.u===c.u)&&(c.p==='auto'||x.p===c.p)&&(c.a==='auto'||x.a===c.a));
+  const fixed=['u','p','a'].every(k=>c[k]!=='auto');
+  const list=cand.length?cand:[{u:c.u==='auto'?'side':c.u,p:c.p==='auto'?'side':c.p,a:c.a==='auto'?'side':c.a}];
+  const pick=list.find(x=>!v2Overflow(r,x))||list[list.length-1];
   if(LAYOUT_CACHE.size>300)LAYOUT_CACHE.clear();LAYOUT_CACHE.set(key,pick);return pick;
 }
 /* セクションの間（実測）。18px以上なら収まっている */
@@ -764,7 +767,22 @@ function v2Gap(r,L){
 }
 /* 収まっているか＝セクションの間が、すべて18px以上あること（下の余白を食い込まないこと） */
 /* 自動の項目は、いちばんコンパクトな並び（横並び）で収まるかを見る */
-const v2Compact=r=>({u:r.updLay==='stack'?'stack':'side',p:r.planLay==='stack'?'stack':'side'});
+const v2Compact=r=>V2_FIXED(r);
+/* 収まらないとき、目安の字数を大きく超えている項目を探す（直す場所を赤で教えるため） */
+const V2_NAME={title:'見出し',body:'詳細',count:'件数動向のコメント',ad:'広告動向',advice:'アドバイス',message:'運営者メッセージ'};
+function v2Name(k){const m=k.match(/^(updates|plans)\.(\d+)\.(title|body)$/);return m?`${m[1]==='updates'?'アップデート':'予定'}${+m[2]+1}の${V2_NAME[m[3]]}`:V2_NAME[k];}
+function v2Culprits(r){
+  if(!V2(r)||!v2Overflow(r,v2Compact(r)))return [];
+  const keys=[];['updates','plans'].forEach(k=>{const n=itemsOf(r,k);for(let i=0;i<n;i++){keys.push(k+'.'+i+'.title');keys.push(k+'.'+i+'.body');}});
+  keys.push('count','ad','advice','message');
+  const rows=keys.map(k=>{const n=len(String(k.split('.').reduce((o,x)=>o[x],r)||'')),l=limitForKey(r,k);return {k,n,s:l.s,ratio:n/l.s};}).filter(x=>x.n>x.s).sort((a,b)=>b.ratio-a.ratio);
+  const red=rows.filter(x=>x.ratio>=1.15);return red.length?red:rows.slice(0,1);
+}
+function markV2(r){
+  const red=v2Culprits(r),mp=new Map(red.map(x=>[x.k,x]));
+  document.querySelectorAll('#fields .cnt').forEach(c=>{const x=mp.get(c.dataset.f);if(x){c.className='cnt over';c.textContent=`${x.n}字（目安${x.s}字を${x.n-x.s}字超過）`;}});
+  return red;
+}
 function v2Overflow(r,L){return v2Gap(r,L||V2_FIXED(r))<17.95;}
 function pageV2(svc,r,m){return pageV2Raw(svc,r,m,v2Resolve(r));}
 function pageV2Raw(svc,r,m,L){
@@ -782,7 +800,7 @@ function pageV2Raw(svc,r,m,L){
    <div class="bd">
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',L.u==='stack'))}
     ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります',L.p==='stack'))}
-    ${(()=>{const stk=r.rowLay==='stack',cm=`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`,
+    ${(()=>{const stk=L.a==='stack',cm=`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`,
       c=sec('直近の件数動向',stk?`<div class="cbx">${chartV2(r,m,svc.color)}${cm}</div>`:chartV2(r,m,svc.color)+cm),a=sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`);
       return stk?c+a:`<div class="row2">${c}${a}</div>`;})()}
     <div class="adv"><span class="bg">ワンポイント<br>アドバイス</span><p>${ph(r.advice,'入力してください')}</p></div>
@@ -977,9 +995,9 @@ function viewEdit(){
   const get=k=>k.split('.').reduce((o,x)=>o[x],r);
   const inp=(label,k,max,rows,ph)=>{const v=get(k);return `<div class="f"><label><span>${label}</span>${cnt(v,max,k)}</label>${rows?`<textarea rows="${rows}" data-k="${k}" placeholder="${ph||''}">${esc(v)}</textarea>`:`<input type="text" data-k="${k}" value="${esc(v)}" placeholder="${ph||''}">`}</div>`;};
   const nShow=k=>{let l=0;r[k].forEach((x,i)=>{if(x.title||x.body)l=i+1;});return Math.min(3,Math.max(1,l,r['n_'+k]||0));};
-  const lay=(kind)=>{const key={updates:'updLay',plans:'planLay',row:'rowLay'}[kind],v=r[key]||(kind==='row'?'side':'auto'),o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;
+  const lay=(kind)=>{const key={updates:'updLay',plans:'planLay',row:'rowLay'}[kind],v=r[key]||'auto',o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;
     const name={updates:'今月のプロダクトアップデート',plans:'今後のアップデート予定',row:'直近の件数動向・広告動向'}[kind];
-    return `<div class="f sub"><label><span>${name}の並べ方</span></label><select data-lay="${key}">${kind==='row'?o('side','横並び（2列）')+o('stack','縦並び（1列）'):o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2件は2列、3件は1行ずつ）')+o('stack','縦並び（1列）')}</select></div>`;};
+    return `<div class="f sub"><label><span>${name}の並べ方</span></label><select data-lay="${key}">${kind==='row'?o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2列）')+o('stack','縦並び（1列）'):o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2件は2列、3件は1行ずつ）')+o('stack','縦並び（1列）')}</select></div>`;};
   const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const [cy0,cmo]=prevMonth(m).split('-').map(Number);r.chart??=['','','','','',''];
@@ -1027,6 +1045,7 @@ ${tail}
     if(r.status==='empty')r.status='draft';
     r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
     document.querySelectorAll('#fields .cnt').forEach(c=>{const k=c.dataset.f,l=limitForKey(r,k),n=len(k.split('.').reduce((o,x)=>o[x],r));c.textContent=cntText(n,l);c.className='cnt '+cntCls(n,l);});
+    if(V2(r))markV2(r);
     draw(svc,r,m);});
   $('#copyPrev')?.addEventListener('click',()=>{const p=(S.reports[prevMonth(m)]||{})[svc.id];if(!p){toast('前月のデータがありません');return;}
     const c=structuredClone(p);c.status='draft';c.note='';S.reports[m][svc.id]=c;save();render();toast('前月の内容をコピーしました。更新してください');});
@@ -1037,11 +1056,12 @@ ${tail}
   $('#submitBtn')?.addEventListener('click',()=>submitReport(m,svc,r));
   $('#withdraw')?.addEventListener('click',async()=>{r.status='draft';await flush();renderKeep();toast('提出を取り下げました');});
   $('#pdf1').onclick=()=>downloadReportPdf(svc,r,m);
+  if(V2(r))markV2(r);
   draw(svc,r,m);
 }
 function draw(svc,r,m){const box=$('#pv');if(!box)return;const w=Math.min($('.previewCol').clientWidth-40,520);
   box.innerHTML=scaled(pageHtml(svc,r,m),w);fitAll(box);
-  $('#lay').textContent=V2(r)?(()=>{const L=v2Resolve(r),t=x=>x==='stack'?'縦並び':'横並び';return `レイアウト：新デザイン（アップデート:${t(L.u)}／予定:${t(L.p)}）`;})()+(()=>{const g=v2Gap(r);return g<17.9?` ／ ⚠ セクションの間が${Math.floor(g)}pxです（18px以上必要）。文字数や改行を減らしてください`:` ／ セクションの間：${Math.floor(g)}px`;})():`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
+  $('#lay').textContent=V2(r)?(()=>{const L=v2Resolve(r),t=x=>x==='stack'?'縦並び':'横並び';return `レイアウト：新デザイン（アップデート:${t(L.u)}／予定:${t(L.p)}／件数・広告:${t(L.a)}）`;})()+(()=>{const g=v2Gap(r);return g<17.9?` ／ ⚠ セクションの間が${Math.floor(g)}pxです（18px以上必要）。赤い項目を減らしてください`:` ／ セクションの間：${Math.floor(g)}px`;})():`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
 
 const BULK=`アップデート1: 見出し | 本文
 アップデート2: 見出し | 本文
