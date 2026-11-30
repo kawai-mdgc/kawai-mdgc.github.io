@@ -1033,15 +1033,10 @@ ${tail}
   </div>
   <div class="previewCol"><div class="lay" id="lay"></div><div id="pv"></div><button class="btn sm" id="pdf1">このサービスのPDFを保存</button></div>`;
   $('#back').onclick=()=>guardLeave(()=>{ui.tab=ui.back||'home';render();});
-  document.querySelectorAll('#fields textarea[data-k],#fields input[type=text][data-k]').forEach(el=>el.addEventListener('compositionend',()=>setTimeout(()=>el.dispatchEvent(new Event('input')),0)));
   document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';save();renderKeep();});
   const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
   document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=()=>{
-    const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];const lk=path[path.length-1],old=String(o[lk]??'');o[lk]=el.value;
-    if(V2(r)&&path[0]!=='chart'&&!(event&&event.isComposing)&&len(el.value)>len(old)&&v2Overflow(r,v2Compact(r))){   // ページがいっぱい：入る所までで止める（削る・直すのは自由）
-      const ch=[...el.value];let lo=len(old),hi=ch.length-1;if(lo>hi)lo=hi;
-      while(lo<hi){const mid=(lo+hi+1)>>1;o[lk]=ch.slice(0,mid).join('');if(v2Overflow(r,v2Compact(r)))hi=mid-1;else lo=mid;}
-      o[lk]=ch.slice(0,lo).join('');if(len(o[lk])<len(old))o[lk]=old;el.value=o[lk];toast('ここまでです。これ以上入れると、セクションの間が18pxを下回ります');}
+    const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=el.value;
     if(r.status==='empty')r.status='draft';
     r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
     document.querySelectorAll('#fields .cnt').forEach(c=>{const k=c.dataset.f,l=limitForKey(r,k),n=len(k.split('.').reduce((o,x)=>o[x],r));c.textContent=cntText(n,l);c.className='cnt '+cntCls(n,l);});
