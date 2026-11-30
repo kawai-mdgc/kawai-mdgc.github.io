@@ -275,7 +275,7 @@ const OVER_RATE=1.3;
 const V2=r=>!!r&&r.tpl==='v2';
 const V2T=[{t:40,b:200,bh:204},{t:24,b:100,bh:128},{t:15,b:45,bh:45}];   // b＝目安の字数、bh＝入力できる最大（行数が増えない範囲）
 const LIM2={count:{s:100,h:128},ad:{s:270,h:352},advice:{s:100,h:106},message:{s:350,h:350}};   // s＝目安（超えるとオレンジ）、h＝最大（超えると赤で、提出できない）。h は「行数が増えない範囲」で決めている
-const V2_MAX_BR=3;   // メッセージの改行は3か所まで（4段落まで）
+
 const BASE2={fuyouhin:'assets/base-fuyouhin-v2b.webp'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
 const CHEKI2='assets/cheki-cs-hd.webp';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
@@ -696,8 +696,7 @@ function validate(r){
   r.updates.forEach((x,i)=>{over(x.title,limitForKey(r,'updates.0.title'),`アップデート${i+1}の見出し`);over(x.body,limBody(r,'updates'),`アップデート${i+1}の本文`);});
   r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
   over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
-  if(V2(r)){if((String(r.message||'').trim().match(/\n/g)||[]).length>V2_MAX_BR)e.push(`運営者からのメッセージの改行は${V2_MAX_BR}か所までです`);
-    if(v2Overflow(r))e.push('内容がページに収まりません。文字数や改行を減らしてください');}
+  if(V2(r)){if(v2Overflow(r))e.push('内容がページに収まりません。文字数や改行を減らしてください');}
   if(V2(r)){const c=r.chart||[];if(c.length<6||c.some(v=>String(v).trim()===''||isNaN(Number(v))||Number(v)<0))e.push('直近6か月の依頼件数を、すべて数字で入力してください');}
   return e;
 }
