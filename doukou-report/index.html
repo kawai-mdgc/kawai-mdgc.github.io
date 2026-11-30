@@ -135,7 +135,7 @@ tr:last-child td{border-bottom:0}
 .page.v2 .tx{font-size:calc(8px*var(--k));line-height:1.55}
 .page.v2 .tx.cm{margin-top:6px}
 .page.v2 .adv{display:flex;align-items:center;gap:14px;background:var(--tint);border-radius:6px;padding:6px 10px}
-.page.v2 .adv .bg{flex:none;background:#111;color:#fff;border-radius:6px;padding:5px 9px;font-weight:700;font-size:calc(8px*var(--k));line-height:1.35;text-align:center}
+.page.v2 .adv .bg{flex:none;background:var(--advbg,#111);color:var(--advtx,#fff);border-radius:6px;padding:5px 9px;font-weight:700;font-size:calc(8px*var(--k));line-height:1.35;text-align:center}
 .page.v2 .adv p{margin:0;line-height:1.55;white-space:pre-wrap}
 .page.v2 .mtx{margin:0;line-height:1.6;white-space:pre-wrap;font-size:calc(8px*var(--k))}
 .page.v2 .cr{border:1px solid #444;border-radius:12px;padding:6px 8px;display:flex;gap:16px;align-items:center;background:#fff}
@@ -287,6 +287,8 @@ const LIM2={count:{s:100,h:Infinity,soft:true},ad:{s:270,h:Infinity,soft:true},a
 
 /* 2件のときだけ、「縦並び（1列）」を選べる。縦並びは1列の幅を使えるので、見出しは50字まで */
 const v2stack=(r,kind)=>V2(r)&&itemsOf(r,kind)===2&&r[kind==='updates'?'updLay':'planLay']==='stack';
+/* ワンポイントアドバイスのラベルの色（背景／文字） */
+const V2_ADV={fuyouhin:['#FDD900','#000000'],osouji:['#46C9EF','#FFFFFF'],kaitori:['#18191E','#FFFFFF'],gaiheki:['#C487C8','#FFFFFF'],kaitai:['#4B585B','#FFFFFF']};
 const BASE2={osouji:'assets/base-osouji-v2.webp',fuyouhin:'assets/base-fuyouhin-v2b.webp',kaitori:'assets/base-kaitori-v2.webp',gaiheki:'assets/base-gaiheki-v2.webp',kaitai:'assets/base-kaitai-v2.webp'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
 const CHEKI2='assets/cheki-cs-hd.webp';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
@@ -818,7 +820,7 @@ function pageV2Raw(svc,r,m,L){
     if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
     return `<b>${esc(a)}</b>${esc(b)}`;};
   const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
-  return `<div class="page v2" style="${bg}--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
+  return `<div class="page v2" style="${bg}--advbg:${(V2_ADV[baseOf(svc.id)]||['#111','#fff'])[0]};--advtx:${(V2_ADV[baseOf(svc.id)]||['#111','#fff'])[1]};--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',L.u==='stack'))}
