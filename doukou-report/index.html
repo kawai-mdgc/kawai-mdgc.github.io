@@ -117,6 +117,8 @@ tr:last-child td{border-bottom:0}
 .page.v2 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 .page.v2 .g2s .it{margin-bottom:14px}
 .page.v2 .g2s .it:last-child{margin-bottom:0}
+.page.v2 .g3s .it{margin-bottom:12px}
+.page.v2 .g3s .it:last-child{margin-bottom:0}
 .page.v2 .g3 .it{display:grid;grid-template-columns:168px 1fr;gap:0 14px;margin-bottom:6px;align-items:start}
 .page.v2 .g3 .it h5{margin:0}
 .page.v2 .g3 .it:last-child{margin-bottom:0}
@@ -740,17 +742,29 @@ function chartV2(r,m,col){
   return `<div class="chartbox">${head}<svg viewBox="0 0 ${W} ${H}"><text x="${L-4}" y="8" font-size="6.5" text-anchor="end" fill="#666">(件)</text>${g}</svg></div>`;
 }
 /* 新デザインが1ページに収まるかを、画面に出さずに測る */
-function v2Overflow(r){
+/* 並べ方：「自動」は、縦並び（1列）を優先し、セクションの間が18px未満になるなら、横並び（2列／3件はコンパクトな1行ずつ）にする */
+const V2_FIXED=r=>({u:r.updLay==='stack'?'stack':'side',p:r.planLay==='stack'?'stack':'side'});
+function v2Resolve(r){
+  const c={u:r.updLay||'auto',p:r.planLay||'auto'};
+  if(c.u!=='auto'&&c.p!=='auto')return {u:c.u,p:c.p};
+  const key='v2|'+bodyJson(r);if(LAYOUT_CACHE.has(key))return LAYOUT_CACHE.get(key);
+  const opt=k=>c[k]==='auto'?['stack','side']:[c[k]];let pick=null,last=null;
+  for(const u of opt('u')){for(const p of opt('p')){last={u,p};if(!v2Overflow(r,last)){pick=last;break;}}if(pick)break;}
+  pick=pick||last;if(LAYOUT_CACHE.size>300)LAYOUT_CACHE.clear();LAYOUT_CACHE.set(key,pick);return pick;
+}
+function v2Overflow(r,L){
+  L=L||V2_FIXED(r);
   const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:595px;visibility:hidden';
-  document.body.appendChild(box);box.innerHTML=pageV2({id:'fuyouhin',color:'#ffd400'},r,'2027-01');
+  document.body.appendChild(box);box.innerHTML=pageV2Raw({id:'fuyouhin',color:'#ffd400'},r,'2027-01',L);
   const bd=box.querySelector('.bd'),over=bd.scrollHeight>bd.clientHeight+1;box.remove();return over;
 }
-function pageV2(svc,r,m){
+function pageV2(svc,r,m){return pageV2Raw(svc,r,m,v2Resolve(r));}
+function pageV2Raw(svc,r,m,L){
   const ph=(v,t)=>v?esc(v):`<span class="ph">${t}</span>`;
   const ups=r.updates.filter(x=>x.title||x.body),pls=r.plans.filter(x=>x.title||x.body);
   const sec=(t,inner)=>`<section><div class="sh"><span>${t}</span></div>${inner}</section>`;
   const grp=(a,sq,emp,st)=>{const n=a.length;if(!n)return `<p class="tx">${ph('',emp)}</p>`;
-    return `<div class="g${n}${st&&n===2?'s':''}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
+    return `<div class="g${n}${st&&n>=2?'s':''}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq||n<2?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
   const msg=t=>{if(!t)return ph('','入力してください');const i=t.indexOf('\n');let a,b;
     if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
     return `<b>${esc(a)}</b>${esc(b)}`;};
@@ -758,8 +772,8 @@ function pageV2(svc,r,m){
   return `<div class="page v2" style="${bg}--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
-    ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',r.updLay==='stack'))}
-    ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります',r.planLay==='stack'))}
+    ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',L.u==='stack'))}
+    ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります',L.p==='stack'))}
     <div class="row2">${sec('直近の件数動向',chartV2(r,m,svc.color)+`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`)}${sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`)}</div>
     <div class="adv"><span class="bg">ワンポイント<br>アドバイス</span><p>${ph(r.advice,'入力してください')}</p></div>
     ${sec('運営者からのメッセージ',`<p class="mtx">${msg(r.message)}</p>`)}
@@ -953,8 +967,8 @@ function viewEdit(){
   const get=k=>k.split('.').reduce((o,x)=>o[x],r);
   const inp=(label,k,max,rows,ph)=>{const v=get(k);return `<div class="f"><label><span>${label}</span>${cnt(v,max,k)}</label>${rows?`<textarea rows="${rows}" data-k="${k}" placeholder="${ph||''}">${esc(v)}</textarea>`:`<input type="text" data-k="${k}" value="${esc(v)}" placeholder="${ph||''}">`}</div>`;};
   const nShow=k=>{let l=0;r[k].forEach((x,i)=>{if(x.title||x.body)l=i+1;});return Math.min(3,Math.max(1,l,r['n_'+k]||0));};
-  const lay=(kind)=>{const k=kind==='updates'?'updLay':'planLay';return `<div class="f"><label><span>並べ方（2件のとき）</span></label><select data-lay="${k}"><option value=""${r[k]==='stack'?'':' selected'}>横並び（2列）</option><option value="stack"${r[k]==='stack'?' selected':''}>縦並び（1列）</option></select></div>`;};
-  const list=(kind,tl,bl)=>{const n=nShow(kind);return (V2(r)&&n===2?lay(kind):'')+Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
+  const lay=(kind)=>{const k=kind==='updates'?'updLay':'planLay',v=r[k]||'auto',o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;return `<div class="f"><label><span>並べ方（2件・3件のとき）</span></label><select data-lay="${k}">${o('auto','自動（余白が18px以上あれば縦並び、足りなければ横並び）')}${o('side','横並び（2列）')}${o('stack','縦並び（1列）')}</select></div>`;};
+  const list=(kind,tl,bl)=>{const n=nShow(kind);return (V2(r)&&n>=2?lay(kind):'')+Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const [cy0,cmo]=prevMonth(m).split('-').map(Number);r.chart??=['','','','','',''];
   const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc(r.chart[i])}"></label>`).join('')}</div></div>`;
@@ -1010,7 +1024,7 @@ ${tail}
 }
 function draw(svc,r,m){const box=$('#pv');if(!box)return;const w=Math.min($('.previewCol').clientWidth-40,520);
   box.innerHTML=scaled(pageHtml(svc,r,m),w);fitAll(box);
-  $('#lay').textContent=V2(r)?'レイアウト：新デザイン（固定）'+(v2Overflow(r)?' ／ ⚠ ページからはみ出しています。文字数や改行を減らしてください':''):`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
+  $('#lay').textContent=V2(r)?(()=>{const L=v2Resolve(r),t=x=>x==='stack'?'縦並び':'横並び';return `レイアウト：新デザイン（アップデート:${t(L.u)}／予定:${t(L.p)}）`;})()+(v2Overflow(r,v2Resolve(r))?' ／ ⚠ ページからはみ出しています。文字数や改行を減らしてください':''):`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
 
 const BULK=`アップデート1: 見出し | 本文
 アップデート2: 見出し | 本文
