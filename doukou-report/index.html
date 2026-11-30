@@ -103,6 +103,38 @@ tr:last-child td{border-bottom:0}
 .page .msg .lb i.r{transform:rotate(24deg)}
 .page .msg p{margin:0;font-size:calc(10px*var(--k));line-height:1.8;white-space:pre-wrap}
 .page .ph{color:#bbb}
+.page.v2 .bd{padding:120px 24px 20px;justify-content:flex-start;gap:18px}
+.page.v2 .mo{right:52px;top:22px;font-size:60px;line-height:60px;font-weight:800;color:#111}
+.page.v2 .sh{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.page.v2 .sh::before{content:"";width:3px;height:11px;background:var(--c);flex:none}
+.page.v2 .sh::after{content:"";flex:1;height:0;border-bottom:1px solid #cfcfcf}
+.page.v2 .sh span{border:0;padding:0;border-radius:0;font-size:calc(9px*var(--k));order:1}
+.page.v2 .sh::after{order:2}
+.page.v2 .it{margin:0;line-height:1.7}
+.page.v2 .it h5{margin:0 0 6px;font-size:calc(9.5px*var(--k))}
+.page.v2 .it.sq h5{font-size:calc(9.5px*var(--k))}
+.page.v2 .it p{font-size:calc(8px*var(--k));color:#222}
+.page.v2 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.page.v2 .g3 .it{display:grid;grid-template-columns:235px 1fr;gap:0 14px;margin-bottom:6px;align-items:start}
+.page.v2 .g3 .it h5{margin:0}
+.page.v2 .g3 .it:last-child{margin-bottom:0}
+.page.v2 .row2{gap:24px}
+.page.v2 .chartbox{position:relative}
+.page.v2 .chartbox svg{display:block;width:100%;height:auto}
+.page.v2 .legend{position:absolute;right:0;top:0;font-size:5.5px;color:#666;display:flex;align-items:center;gap:3px}
+.page.v2 .legend i{width:5px;height:5px;border-radius:50%;background:#111;display:block}
+.page.v2 .tx{font-size:calc(8px*var(--k))}
+.page.v2 .tx.cm{margin-top:6px}
+.page.v2 .adv{display:flex;align-items:center;gap:14px;background:var(--tint);border-radius:6px;padding:12px 14px}
+.page.v2 .adv .bg{flex:none;background:#111;color:#fff;border-radius:6px;padding:8px 10px;font-weight:700;font-size:calc(8px*var(--k));line-height:1.35;text-align:center}
+.page.v2 .adv p{margin:0;line-height:1.7;white-space:pre-wrap}
+.page.v2 .mtx{margin:0;line-height:1.75;white-space:pre-wrap;font-size:calc(8.5px*var(--k))}
+.page.v2 .cr{margin-top:auto;border:1px solid #444;border-radius:12px;padding:8px 10px;display:flex;gap:10px;align-items:center;background:#fff}
+.page.v2 .cr img{width:118px;height:56px;object-fit:cover;border-radius:5px;flex:none;display:block}
+.page.v2 .cr .cap{display:inline-flex;align-items:center;gap:4px;background:#f1f1f1;border-radius:99px;padding:2px 8px;font-size:6px;color:#444}
+.page.v2 .cr .cap i{width:5px;height:5px;border-radius:50%;background:var(--c);display:block}
+.page.v2 .cr .cap b{color:#111}
+.page.v2 .cr .ct{margin-top:6px;font-weight:700;font-size:9px;line-height:1.4}
 #printRoot{display:none}
 @media print{
   @page{size:A4;margin:0}
@@ -238,14 +270,20 @@ body.demo .demobar{display:flex}
    Googleログイン(@madoguchi.inc限定)＋Firestoreに保存。config.js 未設定時はデモ（ブラウザ内保存） */
 /* 文字数のルール（参考字数。「程度」の項目は、参考字数のOVER_RATE倍までは入力でき、それを超えると提出できない） */
 const OVER_RATE=1.3;
+/* 新デザイン（v2）：参考字数表（2027年1月号〜）。項目数ごとに 見出し／詳細 の字数が決まる */
+const V2=r=>!!r&&r.tpl==='v2';
+const V2T=[{t:40,b:200},{t:24,b:100},{t:15,b:45}];
+const LIM2={count:{s:100,h:Math.round(100*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
+const BASE2={fuyouhin:'assets/base-fuyouhin-v2.png'};
+const CHEKI2='assets/cheki-sample.png';
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
 /* アップデート本文は、項目が少ないほど長く書ける（3項目なら100字程度／予定は65字程度） */
-function limBody(r,kind){const n=itemsOf(r,kind),sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
+function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){const b=V2T[n-1].b;return {s:b,h:Math.round(b*OVER_RATE)};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
 function limitForKey(r,k){
   const m=k.match(/^(updates|plans)\.\d+\.(title|body)$/);
-  if(m)return m[2]==='title'?(m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
-  return LIM[k];
+  if(m)return m[2]==='title'?(V2(r)?{s:V2T[itemsOf(r,m[1])-1].t,h:V2T[itemsOf(r,m[1])-1].t}:m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
+  return V2(r)&&LIM2[k]?LIM2[k]:LIM[k];
 }
 const cntText=(n,l)=>l.s===l.h?`${n} / ${l.s}字以内`:`${n} / ${l.s}字程度（最大${l.h}）`;
 const cntCls=(n,l)=>n>l.h?'over':n>l.s?'warn':'';
@@ -260,7 +298,7 @@ const DEFAULT = {deadlineDay:12, services:[
   {id:'kaitai', name:'解体相談所', color:'#5d6b73', ink:'#ffffff', base:'assets/base-kaitai.webp', brush:'assets/brush-kaitai.png', owner:'☆☆ 事業部長'},
 ], reports:{}};
 const blank2 = k => Array.from({length:3},()=>k==='u'?{title:'',body:''}:{title:'',body:''});
-const emptyReport = () => ({status:'empty', updates:blank2(), plans:blank2(), count:'', ad:'', advice:'', message:'', layout:'auto', updated:null, note:''});
+const emptyReport = (tpl) => ({status:'empty', updates:blank2(), plans:blank2(), count:'', ad:'', advice:'', message:'', layout:'auto', updated:null, note:'', ...(tpl==='v2'?{tpl:'v2',chart:['','','','','','']}:{})});
 
 const CFG = window.APP_CONFIG || {};
 const DOMAIN = CFG.allowedDomain || 'madoguchi.inc';
@@ -649,9 +687,10 @@ function validate(r){
   if(!r.plans.some(x=>x.title.trim()&&x.body.trim())) e.push('今後のアップデート予定を1つ以上入力してください（見出しと本文）');
   [['updates','アップデート'],['plans','予定']].forEach(([k,n])=>r[k].forEach((x,i)=>{if(!!x.title.trim()!==!!x.body.trim())e.push(`${n}${i+1}は見出しと本文をセットで入力してください`);}));
   [['count','直近の件数動向'],['ad','直近の広告動向'],['advice','ワンポイントアドバイス'],['message','運営者からのメッセージ']].forEach(([k,n])=>{if(!r[k].trim())e.push(n+'を入力してください');});
-  r.updates.forEach((x,i)=>{over(x.title,LIM.updTitle,`アップデート${i+1}の見出し`);over(x.body,limBody(r,'updates'),`アップデート${i+1}の本文`);});
-  r.plans.forEach((x,i)=>{over(x.title,LIM.planTitle,`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
-  over(r.count,LIM.count,'直近の件数動向');over(r.ad,LIM.ad,'直近の広告動向');over(r.advice,LIM.advice,'ワンポイントアドバイス');over(r.message,LIM.message,'運営者からのメッセージ');
+  r.updates.forEach((x,i)=>{over(x.title,limitForKey(r,'updates.0.title'),`アップデート${i+1}の見出し`);over(x.body,limBody(r,'updates'),`アップデート${i+1}の本文`);});
+  r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
+  over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
+  if(V2(r)){const c=r.chart||[];if(c.length<6||c.some(v=>String(v).trim()===''||isNaN(Number(v))||Number(v)<0))e.push('直近6か月の依頼件数を、すべて数字で入力してください');}
   return e;
 }
 function effStatus(m,id){const r=(S.reports[m]||{})[id];if(!r)return 'empty';
@@ -676,7 +715,42 @@ function resolveLayout(svc,r,m){
 const effLayout=(svc,r,m)=>r.layout==='auto'||!LAY_NAME[r.layout]&&r.layout!=='stack'?resolveLayout(svc,r,m):(r.layout||'stack');
 
 /* ページ描画（レイアウトはすべて自動。デザイナーの微調整相当の処理） */
+function chartV2(r,m,col){
+  const v=(r.chart||[]).map(x=>String(x).trim()===''?NaN:Number(x)),n=6,mo=Number(prevMonth(m).split('-')[1]);
+  const W=300,H=118,L=26,Rr=20,T=14,B=18,ok=v.length===n&&v.every(x=>!isNaN(x)&&x>=0);
+  const lab=i=>((mo-1-(n-1-i))%12+12)%12+1;
+  const head=`<div class="legend"><i></i>依頼件数（直近${n}か月）</div>`;
+  if(!ok)return `<div class="chartbox">${head}<svg viewBox="0 0 ${W} ${H}"><text x="${W/2}" y="${H/2}" font-size="9" text-anchor="middle" fill="#bbb">6か月分の件数を入力してください</text></svg></div>`;
+  const mx=Math.max(...v),mn=Math.min(...v),step=(mx-mn)>100?50:20,lo=Math.max(0,Math.floor((mn-step/2)/step)*step),hi=Math.ceil((mx+step/4)/step)*step;
+  const y=q=>T+(H-T-B)*(1-(q-lo)/(hi-lo)),gap=(W-L-Rr)/(n-1),x=i=>L+gap*i+4;let g='';
+  for(let q=lo;q<=hi;q+=step){const yy=y(q);g+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="#d9d9d9" stroke-width=".6"/><text x="${L-4}" y="${yy+2}" font-size="6.5" text-anchor="end" fill="#666">${q}</text>`;}
+  g+=`<polyline fill="none" stroke="#111" stroke-width="1.2" stroke-linejoin="round" points="${v.map((q,i)=>x(i)+','+y(q)).join(' ')}"/>`;
+  v.forEach((q,i)=>{const last=i===n-1;g+=`<circle cx="${x(i)}" cy="${y(q)}" r="${last?3.6:2.2}" fill="${last?col:'#111'}" ${last?'stroke="#111" stroke-width=".9"':''}/><text x="${x(i)}" y="${y(q)-(last?6:5)}" font-size="7" ${last?'font-weight="700"':''} text-anchor="middle" fill="#111">${q}</text><text x="${x(i)}" y="${H-5}" font-size="7" text-anchor="middle" fill="#444" ${last?'font-weight="700"':''}>${lab(i)}月</text>`;});
+  return `<div class="chartbox">${head}<svg viewBox="0 0 ${W} ${H}"><text x="${L-4}" y="8" font-size="6.5" text-anchor="end" fill="#666">(件)</text>${g}</svg></div>`;
+}
+function pageV2(svc,r,m){
+  const ph=(v,t)=>v?esc(v):`<span class="ph">${t}</span>`;
+  const ups=r.updates.filter(x=>x.title||x.body),pls=r.plans.filter(x=>x.title||x.body);
+  const sec=(t,inner)=>`<section><div class="sh"><span>${t}</span></div>${inner}</section>`;
+  const grp=(a,sq,emp)=>{const n=a.length;if(!n)return `<p class="tx">${ph('',emp)}</p>`;
+    return `<div class="g${n}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
+  const msg=t=>{if(!t)return ph('','入力してください');const i=t.indexOf('\n');let a,b;
+    if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
+    return `<b>${esc(a)}</b>${esc(b)}`;};
+  const bg=BASE2[svc.id]?`background-image:url(${BASE2[svc.id]});`:'';
+  return `<div class="page v2" style="${bg}--c:${svc.color};--tint:${svc.color}2e">
+   <div class="mo">${Number(m.slice(5))}</div>
+   <div class="bd">
+    ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります'))}
+    ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります'))}
+    <div class="row2">${sec('直近の件数動向',chartV2(r,m,svc.color)+`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`)}${sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`)}</div>
+    <div class="adv"><span class="bg">ワンポイント<br>アドバイス</span><p>${ph(r.advice,'入力してください')}</p></div>
+    ${sec('運営者からのメッセージ',`<p class="mtx">${msg(r.message)}</p>`)}
+    <div class="cr"><img src="${CHEKI2}" alt=""><div><div class="cap"><i></i>カスタマーサクセスの<b>手光/飯塚/留木</b>が作成しております！</div><div class="ct">管理画面の使い方や案件のことなど、お電話の際にお気軽にご相談ください。</div></div></div>
+   </div></div>`;
+}
 function pageHtml(svc,r,m,forceLay){
+  if(V2(r))return pageV2(svc,r,m);
   const ph=(v,t)=>v?esc(v):`<span class="ph">${t}</span>`;
   const ups=r.updates.filter(x=>x.title||x.body), pls=r.plans.filter(x=>x.title||x.body);
   const num=ups.length>1;
@@ -707,7 +781,7 @@ async function ensurePdfLibs(){
 }
 async function makeReportPdf(svc,r,m){
   await ensurePdfLibs();
-  if(svc.base)await new Promise(res=>{const i=new Image();i.onload=i.onerror=res;i.src=svc.base;});
+  for(const u of (V2(r)?[BASE2[svc.id],CHEKI2]:[svc.base]))if(u)await new Promise(res=>{const i=new Image();i.onload=i.onerror=res;i.src=u;});
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   const box=document.createElement('div');
   box.style.cssText='position:fixed;left:-10000px;top:0;width:595px;height:842px;background:#fff';
@@ -806,20 +880,21 @@ function openReport(m,id,from){ui.back=from||'home';ui.month=m;ui.svc=id;ui.tab=
 function newDialog(preSvc,copyFrom){
   const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9;overflow:auto;padding:20px';
   const cur=curIssue(),has=id=>!!(S.reports[cur]||{})[id];   // 対象月にすでに作成済みか
-  let sel=preSvc&&!has(preSvc)?preSvc:(S.services.find(x=>!has(x.id))||{}).id||null;
+  const tplOf=id=>((S.reports[cur]||{})[id]||{}).tpl==='v2'?'2':'';
+  let sel=preSvc&&!has(preSvc)?preSvc+'|':(S.services.find(x=>!has(x.id))||{}).id;sel=sel?(sel.includes('|')?sel:sel+'|'):null;
   d.innerHTML=`<div class="card" style="width:min(720px,94vw);margin:0"><h3>${copyFrom?'レポートを複製':'新規作成'} <small>テンプレートを選択</small></h3>
-   <div id="tp" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px">${S.services.map(s=>{const ex=has(s.id);return `<button class="btn ${ex?'ex':''}" data-s="${s.id}" data-ex="${ex?1:0}" style="padding:8px;display:grid;gap:6px;justify-items:center"><span class="tw"><span class="tz">${scaled(pageHtml(s,ex?S.reports[cur][s.id]:emptyReport(),ex?cur:ui.month),90)}</span>${ex?'<span class="tov">編集する</span>':''}</span><span style="font-size:12px">${esc(s.name)}</span></button>`;}).join('')}</div>
+   <div id="tp" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px">${S.services.flatMap(s=>[[s,''],...(BASE2[s.id]?[[s,'2']]:[])]).map(([s,v])=>{const ex=has(s.id)&&tplOf(s.id)===v;return `<button class="btn ${ex?'ex':''}" data-s="${s.id}|${v}" data-ex="${ex?1:0}" style="padding:8px;display:grid;gap:6px;justify-items:center"><span class="tw"><span class="tz">${scaled(pageHtml(s,ex?S.reports[cur][s.id]:emptyReport(v?'v2':undefined),ex?cur:ui.month),90)}</span>${ex?'<span class="tov">編集する</span>':''}</span><span style="font-size:12px">${esc(s.name)}${v?'<br><b style="color:#d97706">新デザイン</b>':''}</span></button>`;}).join('')}</div>
    <div class="f"><label><span>対象月</span></label><input type="text" id="nm" value="${mLabel(cur)}" disabled style="width:100%;background:#f3f4f6;color:#9ca3af;border-color:#e5e7eb;cursor:not-allowed;-webkit-text-fill-color:#9ca3af"></div>
    <div class="bar"><span class="spacer"></span><button class="btn" id="nc">キャンセル</button><button class="btn pri" id="ng">作成して入力へ</button></div></div>`;
   document.body.appendChild(d);
   const mark=()=>{d.querySelectorAll('[data-s]').forEach(b=>b.style.outline=b.dataset.s===sel?'2px solid #1b1b1b':'none');d.querySelector('#ng').disabled=!sel;};
-  d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.ex==='1'){d.remove();openReport(cur,b.dataset.s);return;}   // 作成済みのものは、押すとそのまま編集へ
+  d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.ex==='1'){d.remove();openReport(cur,b.dataset.s.split('|')[0]);return;}   // 作成済みのものは、押すとそのまま編集へ
     sel=b.dataset.s;mark();});mark();
   d.querySelector('#nc').onclick=()=>d.remove();
   d.querySelector('#ng').onclick=()=>{
-    const m=cur;if(!sel)return;
+    const m=cur;if(!sel)return;const [id0,v0]=sel.split('|');sel=id0;
     if((S.reports[m]||{})[sel]){d.remove();toast('すでに作成済みです。開きます');openReport(m,sel);return;}
-    let r=emptyReport();
+    let r=emptyReport(v0==='2'?'v2':undefined);
     if(copyFrom){const src=peek(copyFrom,sel);
       if(src&&(src.count||src.updates.some(x=>x.title))){r=structuredClone(src);r.status='draft';r.note='';r.updated=null;}else toast('コピー元がないため空で作成しました');}
     r.status='draft';S.reports[m]??={};S.reports[m][sel]=r;save();d.remove();openReport(m,sel);};
@@ -864,6 +939,17 @@ function viewEdit(){
   const nShow=k=>{let l=0;r[k].forEach((x,i)=>{if(x.title||x.body)l=i+1;});return Math.min(3,Math.max(1,l,r['n_'+k]||0));};
   const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
+  const [cy0,cmo]=prevMonth(m).split('-').map(Number);r.chart??=['','','','','',''];
+  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc(r.chart[i])}"></label>`).join('')}</div></div>`;
+  const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
+      <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}</div>
+      <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
+      <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ（書き出しの1文は太字になります）','message',limitForKey(r,'message'),7)}</div>
+      <p class="note">CS担当の写真・クレジットは固定です（入力不要）。</p>`:`      <div class="card"><h3>③ 直近の件数動向・広告動向 <small>短ければ自動で横並び</small></h3>
+        ${inp('直近の件数動向','count',LIM.count,5)}${inp('直近の広告動向','ad',LIM.ad,5)}
+        <div class="f"><label><span>レイアウト</span></label><select data-k="layout"><option value="auto">自動（余白が18px以下なら横並び）</option><option value="stack">すべて縦並び</option><option value="side">件数と広告動向を横並び</option><option value="side2">広告動向とアドバイスを横並び</option></select></div></div>
+      <div class="card"><h3>④ ワンポイントアドバイス</h3>${inp('アドバイス','advice',LIM.advice,3)}</div>
+      <div class="card"><h3>⑤ 運営者からのメッセージ</h3>${inp('メッセージ','message',LIM.message,6)}</div>`;
   $('#main').innerHTML=`
   <div class="form">
     <button class="btn sm" id="back" style="margin-bottom:14px">← ${ui.back==='log'?'ログに戻る':'ホームに戻る'}</button>
@@ -873,13 +959,9 @@ function viewEdit(){
     ${lv==='member'?'<div class="viewonly">閲覧のみです。編集するには、ホームから「編集権限を申請する」を押してください。</div>':lv==='submitted'?'<div class="viewonly"><span>提出済みです。内容を直すときは、下の「提出を取り下げる」を押してください。</span></div>':lv==='log'?`<div class="viewonly"><span>過去号（ログ）です。修正できるのは、管理者とこの事業の事業部長だけです。</span>${myLogReq?'<b>修正の許可を申請中です。</b>':'<button class="btn sm pri" id="reqLog">修正の許可を申請する</button>'}</div>`:''}
     <div id="errs"></div>
     <div class="${locked?'locked':''}" id="fields">
-      <div class="card"><h3>① 今月のプロダクトアップデート状況 <small>最大3件</small></h3>${list('updates',LIM.updTitle,limBody(r,'updates'))}</div>
-      <div class="card"><h3>② 今後のプロダクトアップデート予定 <small>最大3件</small></h3>${list('plans',LIM.planTitle,limBody(r,'plans'))}</div>
-      <div class="card"><h3>③ 直近の件数動向・広告動向 <small>短ければ自動で横並び</small></h3>
-        ${inp('直近の件数動向','count',LIM.count,5)}${inp('直近の広告動向','ad',LIM.ad,5)}
-        <div class="f"><label><span>レイアウト</span></label><select data-k="layout"><option value="auto">自動（余白が18px以下なら横並び）</option><option value="stack">すべて縦並び</option><option value="side">件数と広告動向を横並び</option><option value="side2">広告動向とアドバイスを横並び</option></select></div></div>
-      <div class="card"><h3>④ ワンポイントアドバイス</h3>${inp('アドバイス','advice',LIM.advice,3)}</div>
-      <div class="card"><h3>⑤ 運営者からのメッセージ</h3>${inp('メッセージ','message',LIM.message,6)}</div>
+      <div class="card"><h3>① 今月のプロダクトアップデート状況 <small>最大3件</small></h3>${list('updates',limitForKey(r,'updates.0.title'),limBody(r,'updates'))}</div>
+      <div class="card"><h3>② 今後のプロダクトアップデート予定 <small>最大3件</small></h3>${list('plans',limitForKey(r,'plans.0.title'),limBody(r,'plans'))}</div>
+${tail}
     </div>
     <div class="bar">
       <span class="spacer"></span>
@@ -890,7 +972,7 @@ function viewEdit(){
   </div>
   <div class="previewCol"><div class="lay" id="lay"></div><div id="pv"></div><button class="btn sm" id="pdf1">このサービスのPDFを保存</button></div>`;
   $('#back').onclick=()=>guardLeave(()=>{ui.tab=ui.back||'home';render();});
-  const sel=$('[data-k=layout]');sel.value=r.layout;
+  const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
   document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=()=>{
     const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=el.value;
     if(r.status==='empty')r.status='draft';
@@ -910,7 +992,7 @@ function viewEdit(){
 }
 function draw(svc,r,m){const box=$('#pv');if(!box)return;const w=Math.min($('.previewCol').clientWidth-40,520);
   box.innerHTML=scaled(pageHtml(svc,r,m),w);fitAll(box);
-  $('#lay').textContent=`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
+  $('#lay').textContent=V2(r)?'レイアウト：新デザイン（固定）':`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
 
 const BULK=`アップデート1: 見出し | 本文
 アップデート2: 見出し | 本文
