@@ -105,7 +105,7 @@ tr:last-child td{border-bottom:0}
 .page .ph{color:#bbb}
 .page.v2 .bd{padding:112px 24px 22px;justify-content:flex-start;gap:18px}
 .page.v2 .momask{position:absolute;left:468px;top:4px;width:76px;height:76px;background-image:var(--bgimg);background-size:5652px 842px;background-position:-4313px -4px;background-repeat:no-repeat}
-.page.v2 .mo{right:58px;top:24px;font-size:52px;line-height:52px;font-weight:800;color:#111}
+.page.v2 .mo{right:58px;top:18px;font-size:52px;line-height:52px;font-weight:800;color:#111}
 .page.v2 .sh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
 .page.v2 .sh::before{content:"";width:3px;height:11px;background:var(--c);flex:none}
 .page.v2 .sh::after{content:"";flex:1;height:0;border-bottom:1px solid #cfcfcf}
@@ -131,11 +131,11 @@ tr:last-child td{border-bottom:0}
 .page.v2 .adv p{margin:0;line-height:1.55;white-space:pre-wrap}
 .page.v2 .mtx{margin:0;line-height:1.6;white-space:pre-wrap;font-size:calc(8px*var(--k))}
 .page.v2 .cr{margin-top:auto;border:1px solid #444;border-radius:12px;padding:6px 10px;display:flex;gap:10px;align-items:center;background:#fff}
-.page.v2 .cr img{width:112px;height:50px;object-fit:cover;border-radius:5px;flex:none;display:block}
-.page.v2 .cr .cap{display:inline-flex;align-items:center;gap:4px;background:#f1f1f1;border-radius:99px;padding:2px 8px;font-size:6px;color:#444}
+.page.v2 .cr img{width:77px;height:50px;object-fit:cover;border-radius:5px;flex:none;display:block}
+.page.v2 .cr .cap{display:inline-flex;align-items:center;gap:4px;background:#f1f1f1;border-radius:99px;padding:2px 8px;font-size:7.5px;font-weight:400;color:#444}
 .page.v2 .cr .cap i{width:5px;height:5px;border-radius:50%;background:var(--c);display:block}
-.page.v2 .cr .cap b{color:#111}
-.page.v2 .cr .ct{margin-top:6px;font-weight:700;font-size:9px;line-height:1.4}
+.page.v2 .cr .cap b{color:#111;font-size:8.5px;font-weight:700}
+.page.v2 .cr .ct{margin-top:6px;font-weight:700;font-size:11px;line-height:1.4}
 #printRoot{display:none}
 @media print{
   @page{size:A4;margin:0}
@@ -277,7 +277,7 @@ const V2T=[{t:40,b:200},{t:24,b:100},{t:15,b:45}];
 const LIM2={count:{s:100,h:100},ad:{s:270,h:270},advice:{s:100,h:100},message:{s:350,h:350}};   // 新デザインは、すべて「この字数まで」（超えると提出できない）
 const V2_MAX_BR=3;   // メッセージの改行は3か所まで（4段落まで）
 const BASE2={fuyouhin:'assets/base-fuyouhin-v2.png?v=3'};   // ?v= は、背景画像を差し替えたときに古い画像が残らないようにするための印
-const CHEKI2='assets/cheki-sample.png';
+const CHEKI2='assets/cheki-cs.png';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
 const baseOf=id=>String(id).split('~')[0];
 const svcById=id=>{const b=S.services.find(x=>x.id===baseOf(id));return b&&String(id).includes('~')?{...b,id,name:b.name+'（新デザイン）'}:b;};
