@@ -103,6 +103,7 @@ tr:last-child td{border-bottom:0}
 .page .msg .lb i.r{transform:rotate(24deg)}
 .page .msg p{margin:0;font-size:calc(10px*var(--k));line-height:1.8;white-space:pre-wrap}
 .page .ph{color:#bbb}
+.page.nobg{background-image:none!important;background-color:transparent!important}
 .page.v2 .bd{padding:112px 24px 22px;justify-content:space-between;gap:18px}   /* 余白は最低18px。余った分は、すべてのセクションの間に均等に配る */
 .page.v2 .mo{right:58px;top:18px;font-size:52px;line-height:52px;font-weight:800;color:var(--ink2,#111)}
 .page.v2 .sh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
@@ -865,7 +866,10 @@ async function ensurePdfLibs(){
 }
 async function makeReportPdf(svc,r,m){
   await ensurePdfLibs();
-  for(const u of (V2(r)?[BASE2[baseOf(svc.id)],CHEKI2]:[svc.base]))if(u)await new Promise(res=>{const i=new Image();i.onload=i.onerror=res;i.src=u;});
+  const loadImg=u=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=u;});
+  const bgUrl=V2(r)?BASE2[baseOf(svc.id)]:null;
+  const bgImg=bgUrl?await loadImg(bgUrl):null;
+  for(const u of (V2(r)?[CHEKI2]:[svc.base]))if(u)await loadImg(u);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   const box=document.createElement('div');
   box.style.cssText='position:fixed;left:-10000px;top:0;width:595px;height:842px;background:#fff';
@@ -873,10 +877,18 @@ async function makeReportPdf(svc,r,m){
   try{
     fitAll(box);
     const page=box.querySelector('.page');page.style.boxShadow='none';
-    const canvas=await html2canvas(page,{scale:4,useCORS:true,backgroundColor:'#ffffff',logging:false});
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({unit:'pt',format:[595,842],compress:true});
-    pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,595,842);
+    if(bgImg){
+      /* 新デザイン：背景（ヘッダー・枠）は、元のPNGをそのままPDFに入れる。文字や写真だけを、透明な画像にして重ねる（背景を一度描き直さないので、くっきり残る） */
+      page.classList.add('nobg');
+      const canvas=await html2canvas(page,{scale:4,useCORS:true,backgroundColor:null,logging:false});
+      pdf.addImage(bgImg,'PNG',0,0,595,842);
+      pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,595,842);
+    }else{
+      const canvas=await html2canvas(page,{scale:4,useCORS:true,backgroundColor:'#ffffff',logging:false});
+      pdf.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',0,0,595,842);
+    }
     return pdf;
   }finally{box.remove();}
 }
