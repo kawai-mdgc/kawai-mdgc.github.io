@@ -112,6 +112,8 @@ tr:last-child td{border-bottom:0}
 #busy .bz div{display:grid;gap:3px}#busy .bz b{font-size:15px}#busy .bz span{font-size:12px;color:var(--sub)}
 .page.pdfmode .it h5 .n{box-sizing:border-box;height:1.4em;padding-bottom:.26em;line-height:1.14em}   /* PDFでは、番号の数字が約1px下に寄るので、その分だけ上げる */
 .page.nobg{background-image:none!important;background-color:transparent!important}
+.page .it h5,.page .it p,.page p.tx,.page .mtx,.page .adv p,.page .msg p{overflow-wrap:anywhere;min-width:0}   /* 区切りのない長い文字列でも、横幅を超えたら、折り返す */
+.page.v2 section,.page.v2 .it,.page.v2 .row2>*,.page.v2 .cbx>*,.page.v2 .adv>p{min-width:0}
 .page.v2 .bd{padding:112px 24px 22px;justify-content:space-between;gap:18px}   /* 余白は最低18px。余った分は、すべてのセクションの間に均等に配る */
 .page.v2 .mo{right:58px;top:18px;font-size:52px;line-height:52px;font-weight:800;color:var(--ink2,#111)}
 .page.v2 .sh{display:flex;align-items:center;gap:6px;margin-bottom:10px}
