@@ -129,12 +129,12 @@ tr:last-child td{border-bottom:0}
 .page.v2 .g2s .it{margin-bottom:14px}
 .page.v2 .g2s .it:last-child{margin-bottom:0}
 .ttwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
-.ttable{width:100%;border-collapse:collapse;min-width:760px}
-.ttable th,.ttable td{padding:11px 8px;text-align:center;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
+.ttable{width:100%;border-collapse:collapse}
+.ttable th,.ttable td{padding:11px 6px;text-align:center;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap}
 .ttable th{color:var(--sub);font-size:12px;font-weight:600}
 .ttable th:first-child,.ttable td:first-child{text-align:left;padding-left:16px}
 .ttable tbody tr:last-child td{border-bottom:0}
-.ttable input{width:78px;text-align:center}
+.ttable input{width:64px;padding:8px 6px;text-align:center}
 .ttable input.gray{background:#f3f4f6;color:#9ca3af;cursor:not-allowed}
 .tbar{display:flex;align-items:center;gap:12px;justify-content:flex-end;margin:14px 0 0}
 .trow .th{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
@@ -295,7 +295,7 @@ body.demo .demobar{display:flex}
     <div class="bellwrap"><button class="bellbtn" id="bellBtn" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="badge" id="bellBadge"></span></button><div class="umenu" id="bellMenu"></div></div>
     <button class="bellbtn gearbtn" id="settingsBtn" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="badge" id="reqBadge"></span></button>
     <div class="user"><button class="userbtn" id="userBtn" aria-haspopup="true" aria-expanded="false"><div class="av" id="uAv"></div><b id="uName"></b></button>
-      <div class="umenu" id="uMenu"><div class="vsw" id="vsw"><div class="vl">見え方の確認（自分の権限は変わりません）</div><button data-va="admin">管理者</button><button data-va="manager">事業部長</button><button data-va="member">メンバー</button></div><button id="profileBtn" class="prof"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>プロフィール</span></button><button id="logout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>ログアウト</span></button></div></div>
+      <div class="umenu" id="uMenu"><div class="vsw" id="vsw"><div class="vl">見え方の確認（自分の権限は変わりません）</div><button data-va="admin">管理者</button><button data-va="manager">事業部長</button><button data-va="cs">CS担当者</button><button data-va="editor">編集者</button><button data-va="member">メンバー</button></div><button id="profileBtn" class="prof"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>プロフィール</span></button><button id="logout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>ログアウト</span></button></div></div>
   </header>
   <main id="main"></main>
 </div>
@@ -364,7 +364,7 @@ function recalcRole(){if(!me)return;
   if(me.fixedHeads)me.heads=me.fixedHeads;   // デモ表示用
   else{const em=(me.email||'').toLowerCase();me.heads=S.services.filter(s=>s.headEmail?String(s.headEmail).toLowerCase()===em:(me.hashHeads||[]).includes(s.id)).map(s=>s.id);}   // 事業部長：設定画面の入力を優先し、空欄の事業は設定ファイルの初期値
   me.driveCheck=!!(me.driveCheckBase||me.heads.length);
-  me.realCanEdit=!!(me.isAdmin||me.baseEditor||me.heads.length||access.editors.includes((me.email||'').toLowerCase()));me.canEdit=me.viewAs==='member'?false:me.realCanEdit;}
+  me.realCanEdit=!!(me.isAdmin||me.baseEditor||me.heads.length||access.editors.includes((me.email||'').toLowerCase()));me.canEdit=(me.viewAs==='member'||me.viewAs==='cs')?false:me.realCanEdit;}
 /* 編集できるか：メンバーは閲覧のみ／提出済み（現在号）は「提出を取り下げる」まで触れない／ログ（過去号）は、管理者とその事業の事業部長と、許可をもらった人だけ */
 const isHead=id=>!!(me&&((!me.viewAs&&me.isAdmin)||(me.heads||[]).includes(baseOf(id))));
 const grantFor=(m,id)=>{const u=((logGrants[key(m,id)]||{}).grants||{})[ek(me&&me.email)];return !!(u&&u.until>Date.now());};
@@ -494,7 +494,7 @@ async function beat(gone){
   const ref=db.collection('presence').doc(me.email.toLowerCase()+'__'+TAB_ID);
   try{if(gone)await ref.delete();else await ref.set({email:me.email.toLowerCase(),tab:TAB_ID,name:me.name,photo:me.photo||'',month:ui.tab==='edit'?ui.month:null,svc:ui.tab==='edit'?ui.svc:null,ts:Date.now()});}catch(e){}
 }
-const VA_NAME={admin:'管理者',manager:'事業部長',member:'メンバー'};
+const VA_NAME={admin:'管理者',manager:'事業部長',cs:'CS担当者',editor:'編集者',member:'メンバー'};
 function setViewAs(v){
   me.viewAs=v==='admin'?null:v;recalcRole();applyRoleUI();
   document.querySelectorAll('#vsw [data-va]').forEach(b=>b.classList.toggle('on',b.dataset.va===(me.viewAs||'admin')));
@@ -570,7 +570,7 @@ const LocalStore={
   async reject(e){access.decisions=decide(e,'rejected');requests=requests.filter(x=>x.email!==e);},async revoke(e){access.editors=access.editors.filter(x=>x!==e);}
 };
 /* デモ表示（?demo=manager／?demo=member）：Firebaseにはつながず、架空のサンプルを表示する。保存はされない */
-const DEMO_ROLE=['admin','manager','member'].includes(new URLSearchParams(location.search).get('demo'))?new URLSearchParams(location.search).get('demo'):null;
+const DEMO_ROLE=['admin','manager','cs','editor','member'].includes(new URLSearchParams(location.search).get('demo'))?new URLSearchParams(location.search).get('demo'):null;
 function demoSample(){
   const cur=curIssue(),pm=prevMonth(cur),pm2=prevMonth(pm),who={name:'サンプル 太郎',email:''},now=new Date().toISOString();
   const sent='これは画面確認用の架空の文章です。実際の内容ではありません。';
@@ -688,13 +688,13 @@ async function boot(){
   $('#goHome').onclick=()=>{if(me)guardLeave(()=>{ui.tab='home';render();});};
   $('#logout').onclick=async()=>{await flush();await beat(true);presence=[];if(auth)await auth.signOut();me=null;store=null;started=false;access={editors:[],decisions:{}};requests=[];myReq=null;drive={};editReqs=[];logGrants={};showLogin();};
   if(DEMO_ROLE){
-    me={name:{admin:'管理者（デモ）',manager:'事業部長（デモ）',member:'メンバー（デモ）'}[DEMO_ROLE],email:'demo@'+DOMAIN,isAdmin:DEMO_ROLE==='admin',baseEditor:DEMO_ROLE!=='member',driveCheckBase:DEMO_ROLE!=='member',fixedHeads:DEMO_ROLE==='manager'?['osouji']:[],sim:null};
+    me={name:{admin:'管理者（デモ）',manager:'事業部長（デモ）',cs:'CS担当者（デモ）',editor:'編集者（デモ）',member:'メンバー（デモ）'}[DEMO_ROLE],email:'demo@'+DOMAIN,isAdmin:DEMO_ROLE==='admin',isCs:DEMO_ROLE==='cs',baseEditor:DEMO_ROLE==='admin'||DEMO_ROLE==='manager'||DEMO_ROLE==='editor',driveCheckBase:DEMO_ROLE==='admin'||DEMO_ROLE==='manager',fixedHeads:DEMO_ROLE==='manager'?['osouji']:[],sim:null};
     if(DEMO_ROLE==='admin'){const t=Date.now();requests=[{email:'sample1@madoguchi.inc',name:'サンプル 一郎',at:new Date(t-3600e3).toISOString()},{email:'sample2@madoguchi.inc',name:'サンプル 二郎',at:new Date(t-600e3).toISOString()}];}
     store=DemoStore;await store.init();document.body.classList.add('demo');
     if(DEMO_ROLE!=='member'){const c=curIssue();editReqs=[{id:'demo1',month:prevMonth(c),service:'osouji',email:'sample3@'+DOMAIN,name:'サンプル 花子',at:new Date(Date.now()-900e3).toISOString()}];}
     {const c=curIssue(),far=Date.now()+864e5,pe=(n,id)=>({name:n,photo:'',month:c,svc:id,ts:far});presence=[pe('サンプル 花子','osouji'),pe('サンプル 次郎','osouji'),pe('サンプル 三郎','fuyouhin')];}
     if(DEMO_ROLE!=='member'){const c=curIssue(),t=Date.now(),mk=(id,nm,ok,ago)=>({month:c,service:id,fileName:`${nm}_${c.replace('-','')}.pdf`,fileUrl:'',storedAt:new Date(t-ago).toISOString(),storedBy:{name:'サンプル 太郎',email:''},result:ok?'ok':'ng',shared:ok,auto:true});drive[key(c,'osouji')]=mk('osouji','おそうじ合衆国',false,1800e3);drive[key(c,'fuyouhin')]=mk('fuyouhin','不用品回収の窓口',true,7200e3);}
-    $('#demoBar').innerHTML=`<b>デモ表示</b><span>架空のサンプルです。入力しても保存されません。</span><span style="flex:1"></span><a href="?demo=admin" class="${DEMO_ROLE==='admin'?'on':''}">管理者（設定・承認ができる）</a><a href="?demo=manager" class="${DEMO_ROLE==='manager'?'on':''}">事業部長（編集・削除できる）</a><a href="?demo=member" class="${DEMO_ROLE==='member'?'on':''}">メンバー（閲覧のみ）</a>`;
+    $('#demoBar').innerHTML=`<b>デモ表示</b><span>架空のサンプルです。入力しても保存されません。</span><span style="flex:1"></span><a href="?demo=admin" class="${DEMO_ROLE==='admin'?'on':''}">管理者（設定・承認ができる）</a><a href="?demo=manager" class="${DEMO_ROLE==='manager'?'on':''}">事業部長（編集・削除できる）</a><a href="?demo=cs" class="${DEMO_ROLE==='cs'?'on':''}">CS担当者（件数データを入力）</a><a href="?demo=editor" class="${DEMO_ROLE==='editor'?'on':''}">編集者（編集のみ）</a><a href="?demo=member" class="${DEMO_ROLE==='member'?'on':''}">メンバー（閲覧のみ）</a>`;
     $('#logout').onclick=()=>{location.href=location.pathname;};
     $('#goHome').onclick=()=>guardLeave(()=>{ui.tab='home';render();});
     startApp();return;
@@ -962,7 +962,7 @@ let logPath={y:null,s:null};
 
 /* ---------- ホーム ---------- */
 /* ---------- 件数データ（CS部長・管理者が入力。事業部長は入力できない） ---------- */
-const canTrend=()=>!!(me&&(me.isCs||(me.isAdmin&&(!me.viewAs||me.viewAs==='admin'))));
+const canTrend=()=>!!(me&&(me.viewAs?me.viewAs==='cs'||(me.viewAs==='admin'&&me.isAdmin):(me.isCs||me.isAdmin)));
 const trendFilled=v=>Array.isArray(v)&&v.length===6&&v.every(x=>String(x).trim()!==''&&!isNaN(Number(x))&&Number(x)>=0);
 const trendLocked=(m,id)=>['','~2'].some(sf=>{const r=(S.reports[m]||{})[id+sf];return !!r&&['submitted','approved'].includes(r.status);});
 /* レポートに出す6か月分：提出済みなら、提出時に写した数値。それ以外は、CS部長が入れた最新の数値 */
@@ -1011,8 +1011,15 @@ function viewTrend(){
   };
 }
 /* ---------- プロフィール：自分の権限を見る／権限を申請する ---------- */
-function myRoles(){   // 実際の権限（「見え方の確認」とは関係なく、本来の権限）
+function myRoles(){   // 本来の権限。「見え方の確認」中は、確認している見え方の権限
   const out=[];
+  if(me.viewAs&&me.viewAs!=='admin'){
+    const o={manager:{label:'事業部長',sub:'（担当事業の名前が出ます）',cls:'st-approved',desc:'担当事業のレポートの作成・編集・提出・削除ができます。'},
+      cs:{label:'CS担当者',cls:'st-approved',desc:'「件数データ」で、各事業の直近6か月の依頼件数を入力できます。'},
+      editor:{label:'編集者',cls:'st-draft',desc:'レポートの作成・編集ができます。提出は、その事業の事業部長と管理者が行います。'},
+      member:{label:'メンバー',cls:'st-draft',desc:'閲覧のみです。レポートの編集や提出はできません。'}}[me.viewAs];
+    return o?[o]:[];
+  }
   if(me.isAdmin)out.push({label:'管理者',cls:'st-submitted',desc:'設定・承認、全事業の作成・提出、件数データの入力ができます。'});
   const hs=S.services.filter(x=>(me.heads||[]).includes(x.id)).map(x=>x.name);
   if(hs.length)out.push({label:'事業部長',sub:hs.join('、'),cls:'st-approved',desc:'担当事業のレポートの作成・編集・提出・削除ができます。'});
