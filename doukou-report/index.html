@@ -562,7 +562,7 @@ const indexSnap=()=>{snap={};Object.keys(S.reports).forEach(m=>Object.keys(S.rep
 const LocalStore={
   async init(){try{const j=JSON.parse(localStorage.getItem('doukou-demo-v1'));if(j)S=j;}catch(e){}indexSnap();},
   _w(){try{localStorage.setItem('doukou-demo-v1',JSON.stringify(S));}catch(e){}},
-  async setTrend(){},async setReport(){this._w();},async delReport(){this._w();},async setConfig(){this._w();},async resolveNotice(id){notices=notices.map(n=>n.id===id?{...n,resolved:true}:n);},
+  async setMember(e,d){MEMBERS[e]={...(MEMBERS[e]||{}),...d};},async importMembers(l){l.forEach(x=>{MEMBERS[x.email]={...(MEMBERS[x.email]||{}),...x.data};});},async setTrend(){},async setReport(){this._w();},async delReport(){this._w();},async setConfig(){this._w();},async resolveNotice(id){notices=notices.map(n=>n.id===id?{...n,resolved:true}:n);},
   async requestLogEdit(m,id){editReqs=[...editReqs.filter(r=>r.id!==key(m,id)+'__'+me.email),{id:key(m,id)+'__'+me.email,month:m,service:id,email:me.email,name:me.name,at:new Date().toISOString()}];},
   async approveLogEdit(x){const k=key(x.month,x.service),cur=logGrants[k]||{month:x.month,service:x.service,grants:{}};logGrants[k]={...cur,grants:{...cur.grants,[ek(x.email)]:{email:x.email,name:x.name,by:me.name,until:Date.now()+864e5}}};editReqs=editReqs.filter(r=>r.id!==x.id);},
   async rejectLogEdit(x){editReqs=editReqs.filter(r=>r.id!==x.id);},
@@ -583,8 +583,8 @@ function demoSample(){
   o[pm]={osouji:mk('submitted'),fuyouhin:mk('submitted'),kaitori:mk('submitted')};o[pm2]={osouji:mk('submitted'),gaiheki:mk('submitted')};return o;
 }
 const DemoStore={
-  async init(){S.reports=demoSample();indexSnap();},
-  async setTrend(){},async setReport(){},async delReport(){},async setConfig(){},async requestEdit(){},
+  async init(){S.reports=demoSample();indexSnap();MEMBERS={'sample1@madoguchi.inc':{name:'サンプル 一郎',email:'sample1@madoguchi.inc',dept:'営業',roles:{}},'sample2@madoguchi.inc':{name:'サンプル 二郎',email:'sample2@madoguchi.inc',dept:'CS',roles:{cs:true}},'sample3@madoguchi.inc':{name:'サンプル 花子',email:'sample3@madoguchi.inc',dept:'事務',roles:{editor:true}},'sample4@madoguchi.inc':{name:'サンプル 三郎',email:'sample4@madoguchi.inc',dept:'デザイン',roles:{admin:true}}};},
+  async setMember(e,d){MEMBERS[e]={...(MEMBERS[e]||{}),...d};},async importMembers(l){l.forEach(x=>{MEMBERS[x.email]={...(MEMBERS[x.email]||{}),...x.data};});},async setTrend(){},async setReport(){},async delReport(){},async setConfig(){},async requestEdit(){},
   async requestLogEdit(m,id){return LocalStore.requestLogEdit(m,id);},async approveLogEdit(x){return LocalStore.approveLogEdit(x);},async rejectLogEdit(x){return LocalStore.rejectLogEdit(x);},
   async approve(e){return LocalStore.approve(e);},async reject(e){return LocalStore.reject(e);},async revoke(e){return LocalStore.revoke(e);}   // デモでも、承認・却下の動きは画面上で試せる（保存はされない）
 };
@@ -622,6 +622,7 @@ const FireStore={
     await new Promise(res=>{let f=true;   // 件数データ（CS部長が入力）
       db.collection('trend').onSnapshot(sn=>{sn.docs.forEach(d=>{const v=d.data();TREND[d.id]=v;});
         if(f){f=false;res();}else if(started&&!isTyping()&&['edit','home','trend'].includes(ui.tab)){updateBell();render();}},()=>{if(f){f=false;res();}});});
+    if(me.isAdmin)db.collection('members').onSnapshot(sn=>{MEMBERS={};sn.docs.forEach(d=>{MEMBERS[d.id]=d.data();});if(started&&ui.tab==='settings'&&!isTyping())render();},()=>{});
     let presFirst=true;
     db.collection('logGrants').onSnapshot(sn=>{logGrants={};sn.docs.forEach(d=>{logGrants[d.id]=d.data();});updateBell();if(started&&['home','edit'].includes(ui.tab)&&!isTyping())render();},()=>{});
     db.collection('editRequests').onSnapshot(sn=>{editReqs=sn.docs.map(d=>({...d.data(),id:d.id}));updateBell();if(started&&ui.tab==='edit'&&!isTyping())render();},()=>{});
@@ -643,6 +644,8 @@ const FireStore={
   async reject(email){await db.collection('access').doc('main').set({editors:access.editors,decisions:decide(email,'rejected')});await db.collection('requests').doc(email).delete();},
   revoke(email){return db.collection('access').doc('main').set({editors:access.editors.filter(x=>x!==email),decisions:access.decisions||{}});},
   setTrend(m,id,t){return db.collection('trend').doc(key(m,id)).set(t);},
+  async setMember(e,data){await db.collection('members').doc(e).set(data,{merge:true});MEMBERS[e]={...(MEMBERS[e]||{}),...data,roles:{...((MEMBERS[e]||{}).roles||{}),...(data.roles||{})}};},
+  async importMembers(list){for(let i=0;i<list.length;i+=400){const b=db.batch();list.slice(i,i+400).forEach(x=>b.set(db.collection('members').doc(x.email),x.data,{merge:true}));await b.commit();}},
   setReport(m,id,r){return db.collection('reports').doc(key(m,id)).set({month:m,service:id,report:clone(r)});},
   delReport(m,id){return db.collection('reports').doc(key(m,id)).delete();},
   setConfig(){const heads={},em=[];S.services.forEach(s=>{const e=String(s.headEmail||'').trim().toLowerCase();if(e){heads[s.id]=e;em.push(e);}});
@@ -712,8 +715,9 @@ async function boot(){
     if(!u){showLogin();return;}
     if(!u.email||!u.email.toLowerCase().endsWith('@'+DOMAIN)||!u.emailVerified){await auth.signOut();showLogin(`@${DOMAIN} のGoogleアカウントでログインしてください。`);return;}
     const h=await sha(u.email.toLowerCase());
-    me={name:u.displayName||u.email,email:u.email,photo:u.photoURL,isAdmin:(CFG.adminHashes||[]).includes(h),isCs:(CFG.csHashes||[]).includes(h),baseEditor:(CFG.editorHashes||[]).includes(h),hashHeads:Object.keys(CFG.divisionHeads||{}).filter(id=>CFG.divisionHeads[id].includes(h)),driveCheckBase:(CFG.driveCheckHashes||[]).includes(h),sim:(CFG.timeTravel||{})[h]||null};
+    me={name:u.displayName||u.email,email:u.email,photo:u.photoURL,hashAdmin:(CFG.adminHashes||[]).includes(h),hashCs:(CFG.csHashes||[]).includes(h),hashEditor:(CFG.editorHashes||[]).includes(h),isAdmin:(CFG.adminHashes||[]).includes(h),isCs:(CFG.csHashes||[]).includes(h),baseEditor:(CFG.editorHashes||[]).includes(h),hashHeads:Object.keys(CFG.divisionHeads||{}).filter(id=>CFG.divisionHeads[id].includes(h)),driveCheckBase:(CFG.driveCheckHashes||[]).includes(h),sim:(CFG.timeTravel||{})[h]||null};
     store=FireStore;
+    try{await loadMyMember(u);}catch(e){console.warn('社員名簿を読めませんでした',e);}
     try{await store.init();}catch(e){await auth.signOut();showLogin('データを読み込めませんでした（権限がありません）。');return;}
     startApp();
   });
@@ -1334,6 +1338,67 @@ function viewAll(){
   $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{S=JSON.parse(t);save();init();toast('読み込みました');}catch(x){toast('読込に失敗しました');}});};
 }
 
+/* ---------- 社員名簿（権限の管理）：ログインしたら、自分の分が自動で作られる。管理者は設定画面で付け外しする ---------- */
+let MEMBERS={};   // 管理者だけが全員分を読める：キーはメールアドレス（小文字）
+const applyMemberRoles=v=>{const r=(v&&v.roles)||{};me.memberRoles=r;me.isAdmin=!!(me.hashAdmin||r.admin);me.isCs=!!(me.hashCs||r.cs);me.baseEditor=!!(me.hashEditor||r.editor);};
+async function loadMyMember(u){
+  const em=u.email.toLowerCase(),ref=db.collection('members').doc(em),now=new Date().toISOString();
+  let d=await ref.get();
+  if(!d.exists){await ref.set({email:em,name:u.displayName||em,dept:'',roles:{},photo:u.photoURL||'',lastLogin:now});d=await ref.get();}
+  else ref.update({lastLogin:now,photo:u.photoURL||''}).catch(()=>{});
+  applyMemberRoles(d.data());
+  ref.onSnapshot(s=>{if(!s.exists)return;applyMemberRoles(s.data());recalcRole();applyRoleUI();if(started&&['home','settings','trend'].includes(ui.tab)&&!isTyping())render();},()=>{});
+}
+const MEM_HASH={};   // メール→ハッシュ（固定の管理者かどうかの判定用）
+const isFixedAdmin=e=>!!(MEM_HASH[e]&&(CFG.adminHashes||[]).includes(MEM_HASH[e]));
+function membersCardHtml(){
+  return `<div class="card" id="memCard"><h3>社員の権限 <small id="memCount"></small><span class="spacer"></span><button class="btn sm" id="memImport">名簿を取り込む</button></h3>
+   <p class="note" style="margin:0 0 10px">@${DOMAIN} の社員の一覧です。新しい社員は、ツールに最初にログインしたときに、自動で追加されます（権限は、メンバーです）。「固定」の管理者は、ここでは外せません。事業部長は、上の「各事業の事業部長」で決めます。</p>
+   <input type="search" id="memQ" placeholder="名前・メール・所属で検索" style="margin-bottom:10px">
+   <div class="ttwrap"><table class="ttable" id="memTable"><thead><tr><th style="text-align:left">名前</th><th style="text-align:left">メール</th><th>所属</th><th>管理者</th><th>CS担当者</th><th>編集者</th><th>事業部長</th></tr></thead><tbody></tbody></table></div></div>`;
+}
+function paintMembers(){
+  const tb=document.querySelector('#memTable tbody');if(!tb)return;
+  const q=($('#memQ').value||'').trim().toLowerCase();
+  const heads={};S.services.forEach(sv=>{if(sv.headEmail)(heads[String(sv.headEmail).toLowerCase()]??=[]).push(sv.name);});
+  const list=Object.keys(MEMBERS).map(e=>({e,...MEMBERS[e]})).filter(m=>!q||[m.name,m.e,m.dept].some(x=>String(x||'').toLowerCase().includes(q))).sort((a,b)=>String(a.name||a.e).localeCompare(String(b.name||b.e),'ja'));
+  $('#memCount').textContent=Object.keys(MEMBERS).length+'名';
+  tb.innerHTML=list.map(m=>{const r=m.roles||{},fx=isFixedAdmin(m.e);
+    const cb=(k,on,dis)=>`<td><input type="checkbox" data-mem="${esc(m.e)}" data-role="${k}" ${on?'checked':''} ${dis?'disabled':''}></td>`;
+    return `<tr><td style="text-align:left"><b>${esc(m.name||'')}</b></td><td style="text-align:left" class="note">${esc(m.e)}</td><td>${esc(m.dept||'')}</td>${cb('admin',fx||r.admin,fx)}${cb('cs',r.cs)}${cb('editor',r.editor)}<td>${fx?'<span class="pill st-submitted">固定</span> ':''}${(heads[m.e]||[]).map(n=>`<span class="pill st-approved">${esc(n)}</span>`).join(' ')}</td></tr>`;}).join('')||'<tr><td colspan="7" class="note" style="padding:20px">該当する社員がいません</td></tr>';
+  tb.querySelectorAll('input[data-mem]').forEach(i=>i.onchange=async()=>{
+    const e=i.dataset.mem,row=[...tb.querySelectorAll(`input[data-mem="${CSS.escape(e)}"]`)],roles={};row.forEach(x=>{roles[x.dataset.role]=x.checked;});
+    try{await store.setMember(e,{roles});toast((MEMBERS[e]&&MEMBERS[e].name||e)+'さんの権限を保存しました');}catch(err){toast('保存できませんでした：'+(err.message||err));paintMembers();}});
+  // 固定の管理者の判定に使うハッシュを、足りない分だけ作ってから、もう一度表示する
+  const miss=Object.keys(MEMBERS).filter(e=>!MEM_HASH[e]);
+  if(miss.length)Promise.all(miss.map(async e=>{MEM_HASH[e]=await sha(e);})).then(()=>{if(ui.tab==='settings'&&document.querySelector('#memTable'))paintMembers();});
+}
+function showImportMembers(){
+  const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:30;padding:20px';
+  d.innerHTML=`<div class="card" style="width:min(640px,94vw);margin:0;padding:24px 22px"><h3 style="font-size:16px;margin-bottom:10px">名簿を取り込む</h3>
+   <p class="note" style="margin:0 0 10px">スプレッドシートの名簿（名前・メールアドレス・所属・権限タイプ）を、見出しの行ごと選んでコピーして、下に貼り付けてください。</p>
+   <textarea id="imTxt" rows="8" placeholder="名前	メールアドレス	所属	権限タイプ" style="width:100%"></textarea>
+   <label style="display:flex;gap:8px;align-items:center;margin:10px 0;font-size:13px"><input type="checkbox" id="imOver"> すでにいる人の権限も、名簿の内容で上書きする</label>
+   <p class="note" id="imInfo" style="margin:0 0 14px"></p>
+   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="imNo">閉じる</button><button class="btn pri" id="imGo" disabled>取り込む</button></div></div>`;
+  document.body.appendChild(d);
+  let rows=[];
+  const parse=()=>{rows=d.querySelector('#imTxt').value.split(/\r?\n/).map(l=>l.split('\t')).filter(c=>c.length>=2&&String(c[1]).trim().toLowerCase().endsWith('@'+DOMAIN));
+    d.querySelector('#imInfo').textContent=rows.length?`${rows.length}人を取り込めます（新規 ${rows.filter(c=>!MEMBERS[String(c[1]).trim().toLowerCase()]).length}人）。`:'取り込める行がありません。';d.querySelector('#imGo').disabled=!rows.length;};
+  d.querySelector('#imTxt').oninput=parse;
+  d.querySelector('#imNo').onclick=()=>d.remove();
+  d.querySelector('#imGo').onclick=async()=>{
+    const over=d.querySelector('#imOver').checked;d.querySelector('#imGo').disabled=true;
+    try{
+      const list=[];
+      for(const c of rows){const name=String(c[0]||'').trim(),em=String(c[1]).trim().toLowerCase(),dept=String(c[2]||'').trim(),role=String(c[3]||'').trim(),h=await sha(em),ex=MEMBERS[em];
+        const data={email:em,name:name||(ex&&ex.name)||em,dept};
+        if(!ex||over)data.roles={admin:role==='管理者'||(CFG.adminHashes||[]).includes(h),cs:role==='CS担当者'||(CFG.csHashes||[]).includes(h),editor:(CFG.editorHashes||[]).includes(h)};   // いまの権限（設定ファイルのもの）も、そのまま引き継ぐ
+        list.push({email:em,data});}
+      await store.importMembers(list);toast(`${list.length}人を取り込みました`);d.remove();render();
+    }catch(e){toast('取り込めませんでした：'+(e.message||e));d.querySelector('#imGo').disabled=false;}
+  };
+}
 function viewSettings(){
   $('#main').innerHTML='<div class="pane"></div>';   // 設定は「編集権限」だけ
   const pane=document.querySelector('.pane');
@@ -1341,13 +1406,17 @@ function viewSettings(){
   pane.insertAdjacentHTML('afterbegin',`<button class="btn sm" id="setHome" style="margin-bottom:14px">← ホームに戻る</button>
    <h2>設定　<small style="font-size:13px;color:var(--sub);font-weight:600">事業部長・編集権限</small></h2>
    <div class="card"><h3>各事業の事業部長</h3><p class="note" style="margin:0 0 12px">ここに入れた人は、その事業の事業部長として、自分の事業の通知を受け取り、ログの修正もできます。空欄の事業は、設定ファイルの初期値で動きます。人が変わったら、ここを書き換えてください。</p>
-     ${S.services.map((s,i)=>`<div class="svcrow" style="grid-template-columns:150px 1fr 1.4fr"><span style="min-width:0;font-weight:600;font-size:13px"><span class="dot" style="background:${s.color};display:inline-block;margin-right:6px"></span>${esc(s.name)}</span><input type="text" data-hn="${i}" value="${esc(s.headName||'')}" placeholder="名前"><input type="text" data-he="${i}" value="${esc(s.headEmail||'')}" placeholder="メールアドレス（@${DOMAIN}）"></div>`).join('')}</div>
+     ${S.services.map((s,i)=>`<div class="svcrow" style="grid-template-columns:150px 1fr 1.4fr"><span style="min-width:0;font-weight:600;font-size:13px"><span class="dot" style="background:${s.color};display:inline-block;margin-right:6px"></span>${esc(s.name)}</span><input type="text" data-hn="${i}" value="${esc(s.headName||'')}" placeholder="名前"><input type="text" list="memberList" data-he="${i}" value="${esc(s.headEmail||'')}" placeholder="メールアドレス（@${DOMAIN}）"></div>`).join('')}</div>
+   ${membersCardHtml()}
+   <datalist id="memberList">${Object.keys(MEMBERS).map(e=>`<option value="${esc(e)}">${esc(MEMBERS[e].name||'')}</option>`).join('')}</datalist>
    <div class="card"><h3>権限の申請 <small>${reqs.length}件</small></h3>${reqs.length?reqs.map(x=>`<div class="reqrow"><div><b>${esc(x.name)}</b><br><span class="note">${esc(x.email)}　${fmt(x.at)}</span></div><span class="spacer"></span><button class="btn sm ok" data-ap="${esc(x.email)}">承認</button><button class="btn sm" data-rj="${esc(x.email)}">却下</button></div>`).join(''):'<p class="note" style="margin:0">申請はありません。</p>'}</div>
    <div class="card"><h3>追加で承認した編集者 <small>${access.editors.length}名</small></h3>${access.editors.length?access.editors.map(e=>`<div class="reqrow"><span>${esc(e)}</span><span class="spacer"></span><button class="btn sm" data-rv="${esc(e)}">権限を外す</button></div>`).join(''):'<p class="note" style="margin:0">追加で承認した人はいません。</p>'}<p class="note" style="margin:10px 0 0">最初から編集権限のあるメンバー（設定ファイルで固定）と管理者は、ここには表示されません。</p></div>`);
   $('#setHome').onclick=()=>{ui.tab='home';render();};
+  $('#memImport').onclick=showImportMembers;$('#memQ').oninput=paintMembers;paintMembers();
   document.querySelectorAll('[data-hn]').forEach(el=>el.onchange=()=>{S.services[el.dataset.hn].headName=el.value.trim();save();toast('保存しました');});
   document.querySelectorAll('[data-he]').forEach(el=>el.onchange=()=>{const v=el.value.trim().toLowerCase();
     if(v&&!v.endsWith('@'+DOMAIN)){toast(`@${DOMAIN} のメールアドレスを入れてください`);el.value=S.services[el.dataset.he].headEmail||'';return;}
+    {const mm=MEMBERS[v];if(mm&&mm.name&&!S.services[el.dataset.he].headName){S.services[el.dataset.he].headName=mm.name;const ni=document.querySelector(`[data-hn="${el.dataset.he}"]`);if(ni)ni.value=mm.name;}}
     S.services[el.dataset.he].headEmail=v;recalcRole();applyRoleUI();save();toast('保存しました');});
   const run=async(fn,msg)=>{try{await fn();toast(msg);applyRoleUI();render();}catch(e){toast('失敗しました：'+(e.message||e));}};
   document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>run(()=>store.approve(b.dataset.ap),'承認しました。編集できるようになります'));
