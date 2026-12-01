@@ -817,9 +817,7 @@ function pageV2Raw(svc,r,m,L){
   const sec=(t,inner)=>`<section><div class="sh"><span>${t}</span></div>${inner}</section>`;
   const grp=(a,sq,emp,st)=>{const n=a.length;if(!n)return `<p class="tx">${ph('',emp)}</p>`;
     return `<div class="g${n}${st&&n>=2?'s':''}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq||n<2?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
-  const msg=t=>{if(!t)return ph('','入力してください');const i=t.indexOf('\n');let a,b;
-    if(i>=0){a=t.slice(0,i);b=t.slice(i);}else{const j=t.indexOf('。');a=j>=0?t.slice(0,j+1):t;b=j>=0?t.slice(j+1):'';}
-    return `<b>${esc(a)}</b>${esc(b)}`;};
+  const msg=t=>t?esc(t):ph('','入力してください');   // 書き出しの1文も、ほかの文と同じ太さ
   const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
   return `<div class="page v2" style="${bg}--advbg:${(V2_ADV[baseOf(svc.id)]||['#111','#fff'])[0]};--advtx:${(V2_ADV[baseOf(svc.id)]||['#111','#fff'])[1]};--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
@@ -1043,7 +1041,7 @@ function viewEdit(){
   const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
       <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}${lay('row')}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
-      <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ（書き出しの1文は太字になります）','message',limitForKey(r,'message'),7)}</div>
+      <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ','message',limitForKey(r,'message'),7)}</div>
       <p class="note">CS担当の写真・クレジットは固定です（入力不要）。</p>`:`      <div class="card"><h3>③ 直近の件数動向・広告動向 <small>短ければ自動で横並び</small></h3>
         ${inp('直近の件数動向','count',LIM.count,5)}${inp('直近の広告動向','ad',LIM.ad,5)}
         <div class="f"><label><span>レイアウト</span></label><select data-k="layout"><option value="auto">自動（余白が18px以下なら横並び）</option><option value="stack">すべて縦並び</option><option value="side">件数と広告動向を横並び</option><option value="side2">広告動向とアドバイスを横並び</option></select></div></div>
