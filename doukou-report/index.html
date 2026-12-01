@@ -103,6 +103,7 @@ tr:last-child td{border-bottom:0}
 .page .msg .lb i.r{transform:rotate(24deg)}
 .page .msg p{margin:0;font-size:calc(10px*var(--k));line-height:1.8;white-space:pre-wrap}
 .page .ph{color:#bbb}
+.page.pdfmode .it h5 .n{box-sizing:border-box;height:1.4em;padding-bottom:.26em;line-height:1.14em}   /* PDFでは、番号の数字が約1px下に寄るので、その分だけ上げる */
 .page.nobg{background-image:none!important;background-color:transparent!important}
 .page.v2 .bd{padding:112px 24px 22px;justify-content:space-between;gap:18px}   /* 余白は最低18px。余った分は、すべてのセクションの間に均等に配る */
 .page.v2 .mo{right:58px;top:18px;font-size:52px;line-height:52px;font-weight:800;color:var(--ink2,#111)}
@@ -875,7 +876,7 @@ async function makeReportPdf(svc,r,m){
   box.innerHTML=pageHtml(svc,r,m);document.body.appendChild(box);
   try{
     fitAll(box);
-    const page=box.querySelector('.page');page.style.boxShadow='none';
+    const page=box.querySelector('.page');page.style.boxShadow='none';page.classList.add('pdfmode');
     const {jsPDF}=window.jspdf;
     const pdf=new jsPDF({unit:'pt',format:[595,842],compress:true});
     if(bgImg){
