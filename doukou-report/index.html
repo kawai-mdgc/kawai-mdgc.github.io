@@ -301,7 +301,7 @@ const BASE2={osouji:'assets/base-osouji-v2-4k.png',fuyouhin:'assets/base-fuyouhi
 const CHEKI2='assets/cheki-cs-hd.webp';
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
 const baseOf=id=>String(id).split('~')[0];
-const svcById=id=>{const b=S.services.find(x=>x.id===baseOf(id));return b&&String(id).includes('~')?{...b,id,name:b.name+'（新デザイン）'}:b;};
+const svcById=id=>{const b=S.services.find(x=>x.id===baseOf(id));return b&&String(id).includes('~')?{...b,id}:b;};
 const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:[])]);
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
@@ -651,6 +651,7 @@ function startApp(){
     window.addEventListener('pagehide',()=>{beat(true);});
   }
   init();
+  setTimeout(offerCleanup,1200);
 }
 async function boot(){
   $('#userBtn').onclick=e=>{e.stopPropagation();$('#bellMenu').classList.remove('open');const o=$('#uMenu').classList.toggle('open');$('#userBtn').setAttribute('aria-expanded',o);};
@@ -957,7 +958,7 @@ function viewHome(){
 
 /* ---------- ログ（過去号アーカイブ：年 → 事業部 → 各月） ---------- */
 function viewLog(){
-  const past=[];Object.keys(S.reports).filter(isPast).sort().reverse().forEach(m=>svcList().forEach(s=>{if(S.reports[m][s.id])past.push({m,s,y:m.slice(0,4)});}));
+  const past=[];Object.keys(S.reports).filter(isPast).sort().reverse().forEach(m=>svcList().forEach(s=>{if(S.reports[m][s.id])past.push({m,s,b:baseOf(s.id),y:m.slice(0,4)});}));
   const svcName=id=>((svcById(id)||{}).name||'');
   const crumbs=`<div style="display:flex;gap:6px;align-items:center;margin-bottom:16px;flex-wrap:wrap;font-weight:600">
     <button class="btn sm" data-lg="root">📁 ログ</button>${logPath.s?`<span>›</span><button class="btn sm" data-lg="svc">📁 ${esc(svcName(logPath.s))}</button>`:''}${logPath.y?`<span>›</span><span>📁 ${logPath.y}年</span>`:''}</div>`;
@@ -965,12 +966,12 @@ function viewLog(){
   let body='';
   if(!past.length) body='<div class="card" style="text-align:center;padding:48px"><p class="note">過去号はまだありません。号が変わると、ここに事業部別・年別で自動保管されます。</p></div>';
   else if(!logPath.s){
-    body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${svcList().filter(s=>past.some(p=>p.s.id===s.id)).map(s=>folder(esc(s.name),past.filter(p=>p.s.id===s.id).length+'件',`data-ls="${s.id}"`,s.color)).join('')}</div>`;
+    body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${S.services.filter(s=>past.some(p=>p.b===s.id)).map(s=>folder(esc(s.name),past.filter(p=>p.b===s.id).length+'件',`data-ls="${s.id}"`,s.color)).join('')}</div>`;
   } else if(!logPath.y){
-    const inS=past.filter(p=>p.s.id===logPath.s),ys=[...new Set(inS.map(p=>p.y))].sort();
+    const inS=past.filter(p=>p.b===logPath.s),ys=[...new Set(inS.map(p=>p.y))].sort();
     body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${ys.map(y=>folder(y+'年',inS.filter(p=>p.y===y).length+'件',`data-ly="${y}"`)).join('')}</div>`;
   } else {
-    const items=past.filter(p=>p.y===logPath.y&&p.s.id===logPath.s);
+    const items=past.filter(p=>p.y===logPath.y&&p.b===logPath.s);
     body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(236px,1fr))">${items.map(({m,s})=>{const st=effStatus(m,s.id),r=peek(m,s.id);
       return `<div class="gcell hc" data-open="${m}|${s.id}"><button class="more" data-more="${m}|${s.id}" aria-label="メニュー">･･･</button><div class="cmenu" data-menu="${m}|${s.id}"><button class="neutral" data-lp="${m}|${s.id}">PDF</button></div><div class="cap"><b>${esc(s.name)}</b><span>${mShort(m)}</span></div><div class="pres" data-pm="${m}" data-ps="${s.id}">${presHtml(m,s.id)}</div>${scaled(pageHtml(s,r,m),200)}
       <div><span class="pill ${STATUS[st][1]}">${STATUS[st][0]}</span> <span class="note">${r.updatedBy?esc(r.updatedBy.name)+' '+fmt(r.updatedAt):''}</span></div></div>`;}).join('')}</div>`;
@@ -989,23 +990,50 @@ function openReport(m,id,from){ui.back=from||'home';ui.month=m;ui.svc=id;ui.tab=
 function newDialog(preSvc,copyFrom){
   const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9;overflow:auto;padding:20px';
   const cur=curIssue(),has=id=>!!(S.reports[cur]||{})[id];   // 対象月にすでに作成済みか
-  let sel=preSvc&&!has(preSvc)?preSvc+'|':(S.services.find(x=>!has(x.id))||{}).id;sel=sel?(sel.includes('|')?sel:sel+'|'):null;
+  const vidOf=(id,v)=>id+(v?'~2':'');
+  const tpls=S.services.filter(x=>BASE2[x.id]);
+  let mode='new',sel=null;   // new＝新デザイン（標準）／old＝旧デザイン（フォルダの中）
+  const firstSel=()=>{const id=preSvc&&tpls.some(x=>x.id===preSvc)&&!has(vidOf(preSvc,'2'))?preSvc:(tpls.find(x=>!has(vidOf(x.id,'2')))||{}).id;return id?id+'|2':null;};
+  sel=firstSel();
   d.innerHTML=`<div class="card" style="width:min(720px,94vw);margin:0"><h3>${copyFrom?'レポートを複製':'新規作成'} <small>テンプレートを選択</small></h3>
-   <div id="tp" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px">${S.services.flatMap(s=>[[s,''],...(BASE2[s.id]?[[s,'2']]:[])]).map(([s,v])=>{const vid=s.id+(v?'~2':''),ex=has(vid);return `<button class="btn ${ex?'ex':''}" data-s="${s.id}|${v}" data-ex="${ex?1:0}" style="padding:8px;display:grid;gap:6px;justify-items:center"><span class="tw"><span class="tz">${scaled(pageHtml(s,ex?S.reports[cur][vid]:emptyReport(v?'v2':undefined),ex?cur:ui.month),90)}</span>${ex?'<span class="tov">編集する</span>':''}</span><span style="font-size:12px">${esc(s.name)}${v?'<br><b style="color:#d97706">新デザイン</b>':''}</span></button>`;}).join('')}</div>
+   <div id="bk" style="display:none;align-items:center;gap:10px;margin-bottom:12px"><button class="btn sm" id="bkb">← 戻る</button><b>旧デザイン</b><span class="note">従来のデザインで作ります</span></div>
+   <div id="tp" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px"></div>
    <div class="f"><label><span>対象月</span></label><input type="text" id="nm" value="${mLabel(cur)}" disabled style="width:100%;background:#f3f4f6;color:#9ca3af;border-color:#e5e7eb;cursor:not-allowed;-webkit-text-fill-color:#9ca3af"></div>
    <div class="bar"><span class="spacer"></span><button class="btn" id="nc">キャンセル</button><button class="btn pri" id="ng">作成して入力へ</button></div></div>`;
   document.body.appendChild(d);
+  const card=(s,v)=>{const vid=vidOf(s.id,v),ex=has(vid);
+    return `<button class="btn ${ex?'ex':''}" data-s="${s.id}|${v}" data-ex="${ex?1:0}" style="padding:8px;display:grid;gap:6px;justify-items:center"><span class="tw"><span class="tz">${scaled(pageHtml(s,ex?S.reports[cur][vid]:emptyReport(v?'v2':undefined),ex?cur:ui.month),90)}</span>${ex?'<span class="tov">編集する</span>':''}</span><span style="font-size:12px">${esc(s.name)}</span></button>`;};
+  const oldFolder=`<button class="btn" data-old="1" style="padding:8px;display:grid;gap:6px;justify-items:center;align-content:center;min-height:170px"><span style="font-size:52px;line-height:1">📁</span><span style="font-size:12px;font-weight:700">旧デザイン</span></button>`;
   const mark=()=>{d.querySelectorAll('[data-s]').forEach(b=>b.style.outline=b.dataset.s===sel?'2px solid #1b1b1b':'none');d.querySelector('#ng').disabled=!sel;};
-  d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.ex==='1'){d.remove();const [i0,w0]=b.dataset.s.split('|');openReport(cur,i0+(w0?'~2':''));return;}   // 作成済みのものは、押すとそのまま編集へ
-    sel=b.dataset.s;mark();});mark();
+  const paint=()=>{
+    d.querySelector('#bk').style.display=mode==='old'?'flex':'none';
+    d.querySelector('#tp').innerHTML=mode==='old'?S.services.map(s=>card(s,'')).join(''):tpls.map(s=>card(s,'2')).join('')+oldFolder;
+    d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.ex==='1'){d.remove();const [i0,w0]=b.dataset.s.split('|');openReport(cur,vidOf(i0,w0));return;}   // 作成済みのものは、押すとそのまま編集へ
+      sel=b.dataset.s;mark();});
+    const of=d.querySelector('[data-old]');if(of)of.onclick=()=>{mode='old';sel=null;paint();};
+    mark();
+  };
+  d.querySelector('#bkb').onclick=()=>{mode='new';sel=firstSel();paint();};
+  paint();
   d.querySelector('#nc').onclick=()=>d.remove();
   d.querySelector('#ng').onclick=()=>{
-    const m=cur;if(!sel)return;const [id0,v0]=sel.split('|');sel=id0+(v0?'~2':'');
+    const m=cur;if(!sel)return;const [id0,v0]=sel.split('|');sel=vidOf(id0,v0);
     if((S.reports[m]||{})[sel]){d.remove();toast('すでに作成済みです。開きます');openReport(m,sel);return;}
     let r=emptyReport(v0==='2'?'v2':undefined);
     if(copyFrom){const src=peek(copyFrom,sel);
       if(src&&(src.count||src.updates.some(x=>x.title))){r=structuredClone(src);r.status='draft';r.note='';r.updated=null;}else toast('コピー元がないため空で作成しました');}
     r.status='draft';S.reports[m]??={};S.reports[m][sel]=r;save();d.remove();openReport(m,sel);};
+}
+/* 2026年12月号までに「新デザイン」で作ったレポートは、まとめて削除する（管理者が開いたときに、確認してから） */
+function offerCleanup(){
+  if(!me||!me.isAdmin||me.viewAs||DEMO_ROLE||window._cleanAsked)return;
+  const list=[];Object.keys(S.reports).filter(m=>m<'2027-01').forEach(m=>Object.keys(S.reports[m]||{}).forEach(id=>{if(String(id).includes('~'))list.push([m,id]);}));
+  if(!list.length)return;window._cleanAsked=true;
+  const names=list.map(([m,id])=>`${mShort(m)} ${(svcById(id)||{}).name||id}`).join('、');
+  if(confirm(`2026年12月号までに「新デザイン」で作ったレポートが ${list.length} 件あります（${names}）。\nまとめて削除します。元に戻せません。よろしいですか？`)){
+    list.forEach(([m,id])=>{delete S.reports[m][id];if(!Object.keys(S.reports[m]).length)delete S.reports[m];});
+    save();render();toast(list.length+'件削除しました');
+  }
 }
 function nextMonth(m){const [y,mo]=m.split('-').map(Number),d=new Date(y,mo,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 
@@ -1042,7 +1070,7 @@ async function storeToDrive(svc,r,m){
     const pdf=await makeReportPdf(svc,r,m);
     const b64=pdf.output('datauristring').split(',')[1];
     const idToken=await auth.currentUser.getIdToken(true);
-    const resp=await fetch(CFG.gasUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'submit',idToken,service:baseOf(svc.id),variant:V2(r)?'v2':'',month:m,pdfBase64:b64})});
+    const resp=await fetch(CFG.gasUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'submit',idToken,service:baseOf(svc.id),variant:V2(r)?'':'old',month:m,pdfBase64:b64})});
     return await resp.json();
   }catch(e){console.error(e);return {ok:false,error:'通信または書き出しに失敗しました（'+(e.message||e)+'）'};}
   finally{hideBusy();}
@@ -1139,7 +1167,7 @@ ${tail}
 }
 function draw(svc,r,m){const box=$('#pv');if(!box)return;const w=Math.min($('.previewCol').clientWidth-40,520);
   box.innerHTML=scaled(pageHtml(svc,r,m),w);fitAll(box);
-  $('#lay').textContent=V2(r)?(()=>{const L=v2Resolve(r),t=x=>x==='stack'?'縦並び':'横並び';return `レイアウト：新デザイン（アップデート:${t(L.u)}／予定:${t(L.p)}／件数・広告:${t(L.a)}）`;})()+(()=>{const g=v2Gap(r);return g<17.9?` ／ ⚠ セクションの間が${Math.floor(g)}pxです（18px以上必要）。赤い項目を減らしてください`:` ／ セクションの間：${Math.floor(g)}px`;})():`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
+  $('#lay').textContent=V2(r)?(()=>{const L=v2Resolve(r),t=x=>x==='stack'?'縦並び':'横並び';return `レイアウト（アップデート:${t(L.u)}／予定:${t(L.p)}／件数・広告:${t(L.a)}）`;})()+(()=>{const g=v2Gap(r);return g<17.9?` ／ ⚠ セクションの間が${Math.floor(g)}pxです（18px以上必要）。赤い項目を減らしてください`:` ／ セクションの間：${Math.floor(g)}px`;})():`レイアウト：${LAY_NAME[effLayout(svc,r,m)]}${r.layout==='auto'?'（自動）':''}`;}
 
 const BULK=`アップデート1: 見出し | 本文
 アップデート2: 見出し | 本文
