@@ -202,6 +202,8 @@ header.top{height:56px;padding:0 24px;gap:20px;flex-wrap:nowrap;background:#fff}
 .umenu.open{display:block}
 .umenu button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:#c8223a;font-weight:700;font-size:16px;padding:14px 18px;border-radius:10px;cursor:pointer}
 .umenu button:hover{background:#fdf2f3}
+.umenu button.prof{color:var(--ink)}
+.umenu button.prof:hover{background:#f3f4f6}
 .login{position:fixed;inset:0;background:#fafafa;display:none;place-items:center;z-index:50}
 body:not(.authed) .login{display:grid}
 .login .box{text-align:center;width:min(360px,90vw)}
@@ -293,7 +295,7 @@ body.demo .demobar{display:flex}
     <div class="bellwrap"><button class="bellbtn" id="bellBtn" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="badge" id="bellBadge"></span></button><div class="umenu" id="bellMenu"></div></div>
     <button class="bellbtn gearbtn" id="settingsBtn" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="badge" id="reqBadge"></span></button>
     <div class="user"><button class="userbtn" id="userBtn" aria-haspopup="true" aria-expanded="false"><div class="av" id="uAv"></div><b id="uName"></b></button>
-      <div class="umenu" id="uMenu"><div class="vsw" id="vsw"><div class="vl">見え方の確認（自分の権限は変わりません）</div><button data-va="admin">管理者</button><button data-va="manager">事業部長</button><button data-va="member">メンバー</button></div><button id="logout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>ログアウト</span></button></div></div>
+      <div class="umenu" id="uMenu"><div class="vsw" id="vsw"><div class="vl">見え方の確認（自分の権限は変わりません）</div><button data-va="admin">管理者</button><button data-va="manager">事業部長</button><button data-va="member">メンバー</button></div><button id="profileBtn" class="prof"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>プロフィール</span></button><button id="logout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>ログアウト</span></button></div></div>
   </header>
   <main id="main"></main>
 </div>
@@ -678,6 +680,7 @@ function startApp(){
   setTimeout(offerCleanup,1200);
 }
 async function boot(){
+  $('#profileBtn').onclick=()=>{$('#uMenu').classList.remove('open');showProfile();};
   $('#userBtn').onclick=e=>{e.stopPropagation();$('#bellMenu').classList.remove('open');const o=$('#uMenu').classList.toggle('open');$('#userBtn').setAttribute('aria-expanded',o);};
   document.addEventListener('click',e=>{if(!e.target.closest('.bellwrap'))$('#bellMenu').classList.remove('open');if(!e.target.closest('.user'))$('#uMenu').classList.remove('open');if(!e.target.closest('.cmenu,.more'))document.querySelectorAll('.cmenu.open').forEach(x=>x.classList.remove('open'));});
   $('#bellBtn').onclick=e=>{e.stopPropagation();$('#uMenu').classList.remove('open');$('#bellMenu').classList.toggle('open');};
@@ -1006,6 +1009,39 @@ function viewTrend(){
       toast('保存しました');updateBell();renderKeep();
     }catch(e){toast('保存できませんでした：'+(e.message||e));paintDirty();}
   };
+}
+/* ---------- プロフィール：自分の権限を見る／権限を申請する ---------- */
+function myRoles(){   // 実際の権限（「見え方の確認」とは関係なく、本来の権限）
+  const out=[];
+  if(me.isAdmin)out.push({label:'管理者',cls:'st-submitted',desc:'設定・承認、全事業の作成・提出、件数データの入力ができます。'});
+  const hs=S.services.filter(x=>(me.heads||[]).includes(x.id)).map(x=>x.name);
+  if(hs.length)out.push({label:'事業部長',sub:hs.join('、'),cls:'st-approved',desc:'担当事業のレポートの作成・編集・提出・削除ができます。'});
+  if(me.isCs)out.push({label:'CS担当者',cls:'st-approved',desc:'「件数データ」で、各事業の直近6か月の依頼件数を入力できます。'});
+  if(!out.length&&me.realCanEdit)out.push({label:'編集者',cls:'st-draft',desc:'レポートの作成・編集ができます。提出は、その事業の事業部長と管理者が行います。'});
+  if(!out.length)out.push({label:'メンバー',cls:'st-draft',desc:'閲覧のみです。レポートの編集や提出はできません。'});
+  return out;
+}
+function showProfile(){
+  const roles=myRoles();
+  const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:30;padding:20px';
+  let reqHtml;
+  if(me.isAdmin)reqHtml='<p class="note" style="margin:0">管理者は、すべての権限を持っています。</p>';
+  else if(me.realCanEdit)reqHtml='<p class="note" style="margin:0">編集の権限があります。ほかの権限（事業部長、CS担当者など）が必要なときは、管理者にご連絡ください。</p>';
+  else if(myReq)reqHtml='<p style="margin:0"><b>編集権限を申請中です。</b><span class="note">承認されるまで、お待ちください。</span></p>';
+  else reqHtml='<p class="note" style="margin:0 0 10px">レポートを作成・編集するには、権限が必要です。申請すると、管理者に通知が届きます。</p><button class="btn pri" id="pfReq">編集権限を申請する</button>';
+  d.innerHTML=`<div class="card" style="width:min(460px,92vw);margin:0;padding:24px 22px">
+   <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px"><div class="av" id="pfAv" style="width:56px;height:56px;font-size:18px;flex:none"></div><div style="min-width:0"><b style="font-size:17px">${esc(me.name)}</b><div class="note" style="word-break:break-all">${esc(me.email)}</div></div></div>
+   <h3 style="font-size:13px;margin:0 0 8px;color:var(--sub)">あなたの権限</h3>
+   <div style="display:grid;gap:10px;margin-bottom:18px">${roles.map(r=>`<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ${r.cls}">${esc(r.label)}</span>${r.sub?`<b style="font-size:13px">${esc(r.sub)}</b>`:''}</div><p class="note" style="margin:6px 0 0">${esc(r.desc)}</p></div>`).join('')}</div>
+   <h3 style="font-size:13px;margin:0 0 8px;color:var(--sub)">権限の申請</h3><div style="margin-bottom:20px">${reqHtml}</div>
+   <div style="display:flex;justify-content:flex-end"><button class="btn" id="pfClose">閉じる</button></div></div>`;
+  document.body.appendChild(d);
+  $('#pfAv').innerHTML=$('#uAv').innerHTML;
+  d.onclick=e=>{if(e.target===d)d.remove();};
+  d.querySelector('#pfClose').onclick=()=>d.remove();
+  const rq=d.querySelector('#pfReq');
+  if(rq)rq.onclick=async()=>{if(me.viewAs==='member'){toast('確認用の表示です。実際の申請は送られません');return;}
+    try{await store.requestEdit();myReq={email:me.email,name:me.name,at:new Date().toISOString()};toast('権限を申請しました。管理者の承認をお待ちください');d.remove();render();}catch(e){toast('申請に失敗しました：'+(e.message||e));}};
 }
 function viewHome(){
   const ents=[];
