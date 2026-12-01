@@ -1019,10 +1019,33 @@ async function submitReport(m,svc,r){
     else toast('提出できません：'+e[0]);
     return false;
   }
+  /* 本番（ログイン済み）のときは、PDFを作って、GAS経由で共有ドライブに入れる。入れられたら、提出済みにする（失敗したら、提出しない） */
+  let stored=null;
+  if(CFG.gasUrl&&auth&&auth.currentUser){
+    stored=await storeToDrive(svc,r,m);
+    if(!stored.ok){
+      const msg='Driveに保存できなかったため、提出していません。もう一度、提出を押してください。（理由：'+(stored.error||'不明')+'）';
+      const box=$('#errs');
+      if(box){box.innerHTML=`<div class="errs">${esc(msg)}</div>`;box.scrollIntoView({behavior:'smooth'});}else toast(msg);
+      return false;
+    }
+    r.drive={url:stored.url,fileId:stored.fileId,fileName:stored.fileName,storedAt:new Date().toISOString(),by:me.email,overwritten:!!stored.overwritten};
+  }
   r.status='submitted';r.note='';await flush();if(ui.tab==='edit')renderKeep();
-  toast('提出しました。PDFを作成しています…');
-  if(await downloadReportPdf(svc,r,m))toast('提出しました。PDFをダウンロードしました（ファイル名：'+svc.name+'_'+m.replace('-','')+'.pdf）');
+  toast(stored?'提出しました。PDFを共有ドライブに保存しました（'+stored.fileName+'）':'提出しました（デモのため、Driveには保存していません）');
   return true;
+}
+/* PDFを作って、GASに送り、共有ドライブに入れてもらう */
+async function storeToDrive(svc,r,m){
+  await showBusy('PDFを書き出して、Driveに保存しています…');
+  try{
+    const pdf=await makeReportPdf(svc,r,m);
+    const b64=pdf.output('datauristring').split(',')[1];
+    const idToken=await auth.currentUser.getIdToken(true);
+    const resp=await fetch(CFG.gasUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'submit',idToken,service:baseOf(svc.id),variant:V2(r)?'v2':'',month:m,pdfBase64:b64})});
+    return await resp.json();
+  }catch(e){console.error(e);return {ok:false,error:'通信または書き出しに失敗しました（'+(e.message||e)+'）'};}
+  finally{hideBusy();}
 }
 /* 提出前に入力画面から出ようとしたら確認する */
 function guardLeave(next){

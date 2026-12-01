@@ -16,6 +16,8 @@ window.APP_CONFIG = {
     storageBucket: "xxxx.appspot.com", messagingSenderId: "...", appId: "..."
   },
   */
+  // 提出したときに、PDFを共有ドライブへ自動で入れる窓口（Google Apps Script）。URLだけでは何もできない（ログインした本人のトークンが必要）
+  gasUrl: "https://script.google.com/macros/s/AKfycbx1xkG4B66PyeM1UKjr1T0AZC6DHXxE6gB3zPf6sGPj3R31FAo32UEZbKVFzXB09612nw/exec",
   allowedDomain: "madoguchi.inc",   // このドメインのGoogleアカウントだけ入れます
   // 管理者（設定ボタンが見え、編集権限の申請を承認できる人）と、最初から編集・削除できる人。
   // メールアドレスは公開ファイルに載せないよう、SHA-256のハッシュで持っています。
