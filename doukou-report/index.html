@@ -124,6 +124,11 @@ tr:last-child td{border-bottom:0}
 .page.v2 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 .page.v2 .g2s .it{margin-bottom:14px}
 .page.v2 .g2s .it:last-child{margin-bottom:0}
+.trow .th{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.trow .tg{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.trow .tg label{display:grid;gap:3px;font-size:11px;color:var(--sub)}
+.trow input.gray{background:#f3f4f6;color:#9ca3af;cursor:not-allowed}
+@media(max-width:560px){.trow .tg{grid-template-columns:repeat(3,1fr)}}
 .bad{border-color:#c8341f!important;background:#fdeceb!important}
 .card.badcard{border-color:#e8a29a;background:#fff7f6}
 .page.v2 .cbx{display:flex;gap:20px;align-items:flex-start}
@@ -333,6 +338,7 @@ let S = {deadlineDay:12, services:structuredClone(DEFAULT.services), reports:{}}
 let ui = {tab:'home', svc:null, month:null, role:'sales', back:null};
 let me = null, store = null, auth = null, db = null, started = false;
 let access = {editors:[],decisions:{}}, requests = [], myReq = null;
+let TREND = {};   // 件数データ（CS部長が入力）：キーは「号__事業」（例 2027-01__fuyouhin）。値は {values:[6か月分], carry, by, at}
 let editReqs = [], logGrants = {};   // ログの修正の許可の申請／許可（Firestore の editRequests・logGrants）
 let drive = {};   // Driveへの格納と、共有設定（リンクを知っている全員）の確認の記録。Firestore の driveChecks（月__事業部）   // 追加で承認された編集者／承認・却下の結果／権限の申請
 const ek=e=>String(e||'').toLowerCase().replace(/[.#$\[\]\/]/g,c=>'%'+c.charCodeAt(0).toString(16));   // メールアドレスを、Firestoreの項目名に使える形にする
@@ -358,6 +364,7 @@ const startOfDay=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
 let notifs=[], notices=[];   // notices：通知ボットが書き込む「管理者へのお知らせ」（Firestore の adminNotices）
 function buildNotifs(){
   const out=[];if(!me)return out;
+  if(canTrend()){const cur=curIssue(),miss=S.services.filter(sv=>!trendFilled((TREND[key(cur,sv.id)]||{}).values));if(miss.length)out.push({kind:'warn',diff:-1,title:`${mShort(cur)}：件数データが未入力です`,text:miss.map(x=>x.name).join('、')+' ／ 押すと入力画面を開きます',go:{tab:'trend'}});}
   if(adminUI())requests.slice().sort((a,b)=>String(a.at)<String(b.at)?-1:1).forEach(x=>out.push({kind:'info',title:'編集権限の申請',text:`${x.name}さんが編集権限を申請しています。押すと内容を確認できます。`,go:{req:x.email}}));
   if(adminUI())notices.filter(n=>!n.resolved).forEach(n=>out.push({kind:'warn',diff:-1,title:`${n.issue||''} 18時：完了していない事業があります`,text:(n.lines||[]).join(' ／ ')+'　押すと確認済みにできます。',go:{notice:n.id}}));
   if(driveOn())Object.keys(drive).sort().forEach(k=>{const x=drive[k],sv=svcById(x.service);if(!sv||x.month<curIssue()||!inScope(x.service))return;
@@ -540,7 +547,7 @@ const indexSnap=()=>{snap={};Object.keys(S.reports).forEach(m=>Object.keys(S.rep
 const LocalStore={
   async init(){try{const j=JSON.parse(localStorage.getItem('doukou-demo-v1'));if(j)S=j;}catch(e){}indexSnap();},
   _w(){try{localStorage.setItem('doukou-demo-v1',JSON.stringify(S));}catch(e){}},
-  async setReport(){this._w();},async delReport(){this._w();},async setConfig(){this._w();},async resolveNotice(id){notices=notices.map(n=>n.id===id?{...n,resolved:true}:n);},
+  async setTrend(){},async setReport(){this._w();},async delReport(){this._w();},async setConfig(){this._w();},async resolveNotice(id){notices=notices.map(n=>n.id===id?{...n,resolved:true}:n);},
   async requestLogEdit(m,id){editReqs=[...editReqs.filter(r=>r.id!==key(m,id)+'__'+me.email),{id:key(m,id)+'__'+me.email,month:m,service:id,email:me.email,name:me.name,at:new Date().toISOString()}];},
   async approveLogEdit(x){const k=key(x.month,x.service),cur=logGrants[k]||{month:x.month,service:x.service,grants:{}};logGrants[k]={...cur,grants:{...cur.grants,[ek(x.email)]:{email:x.email,name:x.name,by:me.name,until:Date.now()+864e5}}};editReqs=editReqs.filter(r=>r.id!==x.id);},
   async rejectLogEdit(x){editReqs=editReqs.filter(r=>r.id!==x.id);},
@@ -562,7 +569,7 @@ function demoSample(){
 }
 const DemoStore={
   async init(){S.reports=demoSample();indexSnap();},
-  async setReport(){},async delReport(){},async setConfig(){},async requestEdit(){},
+  async setTrend(){},async setReport(){},async delReport(){},async setConfig(){},async requestEdit(){},
   async requestLogEdit(m,id){return LocalStore.requestLogEdit(m,id);},async approveLogEdit(x){return LocalStore.approveLogEdit(x);},async rejectLogEdit(x){return LocalStore.rejectLogEdit(x);},
   async approve(e){return LocalStore.approve(e);},async reject(e){return LocalStore.reject(e);},async revoke(e){return LocalStore.revoke(e);}   // デモでも、承認・却下の動きは画面上で試せる（保存はされない）
 };
@@ -597,6 +604,9 @@ const FireStore={
         const was=me.canEdit;recalcRole();applyRoleUI();
         if(f){f=false;res();}else if(started&&was!==me.canEdit){toast(me.canEdit?'編集権限が付与されました':'編集権限が外れました');render();}
       },()=>{if(f){f=false;res();}});});
+    await new Promise(res=>{let f=true;   // 件数データ（CS部長が入力）
+      db.collection('trend').onSnapshot(sn=>{sn.docs.forEach(d=>{const v=d.data();TREND[d.id]=v;});
+        if(f){f=false;res();}else if(started&&!isTyping()&&['edit','home','trend'].includes(ui.tab)){updateBell();render();}},()=>{if(f){f=false;res();}});});
     let presFirst=true;
     db.collection('logGrants').onSnapshot(sn=>{logGrants={};sn.docs.forEach(d=>{logGrants[d.id]=d.data();});updateBell();if(started&&['home','edit'].includes(ui.tab)&&!isTyping())render();},()=>{});
     db.collection('editRequests').onSnapshot(sn=>{editReqs=sn.docs.map(d=>({...d.data(),id:d.id}));updateBell();if(started&&ui.tab==='edit'&&!isTyping())render();},()=>{});
@@ -617,6 +627,7 @@ const FireStore={
   async approve(email){await db.collection('access').doc('main').set({editors:[...new Set([...access.editors,email.toLowerCase()])],decisions:decide(email,'approved')});await db.collection('requests').doc(email).delete();},
   async reject(email){await db.collection('access').doc('main').set({editors:access.editors,decisions:decide(email,'rejected')});await db.collection('requests').doc(email).delete();},
   revoke(email){return db.collection('access').doc('main').set({editors:access.editors.filter(x=>x!==email),decisions:access.decisions||{}});},
+  setTrend(m,id,t){return db.collection('trend').doc(key(m,id)).set(t);},
   setReport(m,id,r){return db.collection('reports').doc(key(m,id)).set({month:m,service:id,report:clone(r)});},
   delReport(m,id){return db.collection('reports').doc(key(m,id)).delete();},
   setConfig(){const heads={},em=[];S.services.forEach(s=>{const e=String(s.headEmail||'').trim().toLowerCase();if(e){heads[s.id]=e;em.push(e);}});
@@ -685,7 +696,7 @@ async function boot(){
     if(!u){showLogin();return;}
     if(!u.email||!u.email.toLowerCase().endsWith('@'+DOMAIN)||!u.emailVerified){await auth.signOut();showLogin(`@${DOMAIN} のGoogleアカウントでログインしてください。`);return;}
     const h=await sha(u.email.toLowerCase());
-    me={name:u.displayName||u.email,email:u.email,photo:u.photoURL,isAdmin:(CFG.adminHashes||[]).includes(h),baseEditor:(CFG.editorHashes||[]).includes(h),hashHeads:Object.keys(CFG.divisionHeads||{}).filter(id=>CFG.divisionHeads[id].includes(h)),driveCheckBase:(CFG.driveCheckHashes||[]).includes(h),sim:(CFG.timeTravel||{})[h]||null};
+    me={name:u.displayName||u.email,email:u.email,photo:u.photoURL,isAdmin:(CFG.adminHashes||[]).includes(h),isCs:(CFG.csHashes||[]).includes(h),baseEditor:(CFG.editorHashes||[]).includes(h),hashHeads:Object.keys(CFG.divisionHeads||{}).filter(id=>CFG.divisionHeads[id].includes(h)),driveCheckBase:(CFG.driveCheckHashes||[]).includes(h),sim:(CFG.timeTravel||{})[h]||null};
     store=FireStore;
     try{await store.init();}catch(e){await auth.signOut();showLogin('データを読み込めませんでした（権限がありません）。');return;}
     startApp();
@@ -709,7 +720,7 @@ function deadlineInfo(){const [y,mo]=curIssue().split('-').map(Number),dl=new Da
   return days<0?`<span class="late">${t}（${-days}日超過）</span>`:`<b>${t}</b>（あと${days}日）`;}
 
 /* 検証 */
-function validate(r){
+function validate(r,m,id){
   const e=[], over=(v,lim,n)=>{if(len(v)>lim.h)e.push(`${n}が上限（${lim.h}字）を${len(v)-lim.h}文字超えています`);};
   if(!r.updates.some(x=>x.title.trim()&&x.body.trim())) e.push('今月のプロダクトアップデートを1つ以上入力してください（見出しと本文）');
   if(!r.plans.some(x=>x.title.trim()&&x.body.trim())) e.push('今後のアップデート予定を1つ以上入力してください（見出しと本文）');
@@ -719,7 +730,7 @@ function validate(r){
   r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
   over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
   if(V2(r)){if(v2Overflow(r)){const nm=v2Culprits(r).map(x=>v2Name(x.k));e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。'+(nm.length?nm.join('、')+'を減らしてください':'文字数や改行を減らしてください'));}}
-  if(V2(r)){const c=r.chart||[];if(c.length<6||c.some(v=>String(v).trim()===''||isNaN(Number(v))||Number(v)<0))e.push('直近6か月の依頼件数を、すべて数字で入力してください');}
+  if(V2(r)){const c=(m&&id)?chartVals(r,m,id):(r.chart||[]);if(c.length<6||c.some(v=>String(v).trim()===''||isNaN(Number(v))||Number(v)<0))e.push('直近6か月の依頼件数が、まだ入っていません（CS部長・管理者の入力待ちです。事業部長は入力できません）');}
   return e;
 }
 function effStatus(m,id){const r=(S.reports[m]||{})[id];if(!r)return 'empty';
@@ -744,8 +755,8 @@ function resolveLayout(svc,r,m){
 const effLayout=(svc,r,m)=>r.layout==='auto'||!LAY_NAME[r.layout]&&r.layout!=='stack'?resolveLayout(svc,r,m):(r.layout||'stack');
 
 /* ページ描画（レイアウトはすべて自動。デザイナーの微調整相当の処理） */
-function chartV2(r,m,col){
-  const v=(r.chart||[]).map(x=>String(x).trim()===''?NaN:Number(x)),n=6,mo=Number(prevMonth(m).split('-')[1]);
+function chartV2(r,m,col,sid){
+  const v=chartVals(r,m,sid||'').map(x=>String(x).trim()===''?NaN:Number(x)),n=6,mo=Number(prevMonth(m).split('-')[1]);
   const W=300,H=100,L=26,Rr=20,T=14,B=18,ok=v.length===n&&v.every(x=>!isNaN(x)&&x>=0);
   const lab=i=>((mo-1-(n-1-i))%12+12)%12+1;
   const head=`<div class="legend"><i></i>依頼件数（直近${n}か月）</div>`;
@@ -808,7 +819,7 @@ function markV2(r){
   const flag=k=>{document.querySelectorAll(`#fields [data-k="${k}"]`).forEach(e=>{e.classList.add('bad');const cd=e.closest('.card');if(cd)cd.classList.add('badcard');});};
   red.forEach(x=>flag(x.k));
   if(window._tried===ui.month+'|'+ui.svc){   // 提出を試したあとは、足りない項目・数字になっていない項目も赤くする
-    (r.chart||[]).forEach((v,i)=>{if(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)flag('chart.'+i);});
+    if(!trendFilled(chartVals(r,ui.month,ui.svc))){const cc=document.getElementById('chartCard');if(cc)cc.classList.add('badcard');}
     ['count','ad','advice','message'].forEach(k=>{if(!String(r[k]||'').trim())flag(k);});
     [['updates','updates.0'],['plans','plans.0']].forEach(([k,p])=>{if(!r[k].some(x=>x.title.trim()&&x.body.trim())){flag(p+'.title');flag(p+'.body');}
       r[k].forEach((x,i)=>{if(!!x.title.trim()!==!!x.body.trim()){flag(k+'.'+i+(x.title.trim()?'.body':'.title'));}});});
@@ -833,7 +844,7 @@ function pageV2Raw(svc,r,m,L){
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',L.u==='stack'))}
     ${sec('今後のアップデート予定',grp(pls,true,'予定が入ります',L.p==='stack'))}
     ${(()=>{const stk=L.a==='stack',cm=`<p class="tx cm">${ph(r.count,'コメントを入力してください')}</p>`,
-      c=sec('直近の件数動向',stk?`<div class="cbx">${chartV2(r,m,svc.color)}${cm}</div>`:chartV2(r,m,svc.color)+cm),a=sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`);
+      c=sec('直近の件数動向',stk?`<div class="cbx">${chartV2(r,m,svc.color,svc.id)}${cm}</div>`:chartV2(r,m,svc.color,svc.id)+cm),a=sec('直近の広告動向',`<p class="tx">${ph(r.ad,'入力してください')}</p>`);
       return stk?c+a:`<div class="row2">${c}${a}</div>`;})()}
     <div class="adv"><span class="bg">ワンポイント<br>アドバイス</span><p>${ph(r.advice,'入力してください')}</p></div>
     ${sec('運営者からのメッセージ',`<p class="mtx">${msg(r.message)}</p>`).replace('<section>','<section class="msgsec">')}
@@ -917,9 +928,9 @@ function printPages(list,title){const pr=$('#printRoot');pr.innerHTML=list.join(
 function render(){
   updateBell();
   {const sg=ui.tab==='edit'?ui.month+'|'+ui.svc:'';if(sg!==lastPresSig){lastPresSig=sg;beat();}}
-  if(!['home','log','edit'].concat(adminUI()?['settings']:[]).includes(ui.tab))ui.tab='home';
+  if(!['home','log','edit'].concat(adminUI()?['settings']:[]).concat(canTrend()?['trend']:[]).includes(ui.tab))ui.tab='home';
   $('#tabs').innerHTML='';
-  ({home:viewHome,log:viewLog,edit:viewEdit,settings:viewSettings,all:viewAll,admin:viewAdmin,spec:viewSpec})[ui.tab]();
+  ({home:viewHome,log:viewLog,edit:viewEdit,trend:viewTrend,settings:viewSettings,all:viewAll,admin:viewAdmin,spec:viewSpec})[ui.tab]();
 }
 
 
@@ -930,6 +941,51 @@ const isPast=m=>m<curIssue();
 let logPath={y:null,s:null};
 
 /* ---------- ホーム ---------- */
+/* ---------- 件数データ（CS部長・管理者が入力。事業部長は入力できない） ---------- */
+const canTrend=()=>!!(me&&(me.isCs||(me.isAdmin&&(!me.viewAs||me.viewAs==='admin'))));
+const trendFilled=v=>Array.isArray(v)&&v.length===6&&v.every(x=>String(x).trim()!==''&&!isNaN(Number(x))&&Number(x)>=0);
+const trendLocked=(m,id)=>['','~2'].some(sf=>{const r=(S.reports[m]||{})[id+sf];return !!r&&['submitted','approved'].includes(r.status);});
+/* レポートに出す6か月分：提出済みなら、提出時に写した数値。それ以外は、CS部長が入れた最新の数値 */
+function chartVals(r,m,id){
+  if(['submitted','approved'].includes(r.status)&&Array.isArray(r.chart)&&r.chart.some(v=>String(v).trim()!==''))return r.chart;
+  const t=TREND[key(m,baseOf(id))];
+  return (t&&Array.isArray(t.values)?t.values:null)||(Array.isArray(r.chart)?r.chart:['','','','','','']);
+}
+/* 入力欄に出す値：保存済みがあればそれ。なければ、前の号から引き継ぐ（最新の1か月だけ空） */
+function trendRow(m,id){
+  const t=TREND[key(m,id)];if(t&&Array.isArray(t.values))return {values:t.values.map(String),carry:!!t.carry,saved:true};
+  const p=TREND[key(prevMonth(m),id)];if(p&&trendFilled(p.values))return {values:[...p.values.slice(1).map(String),''],carry:true,saved:false};
+  return {values:['','','','','',''],carry:false,saved:false};
+}
+function viewTrend(){
+  const m=ui.trendMonth||curIssue(),mo=Number(prevMonth(m).split('-')[1]);ui.trendUnlock??={};
+  const labels=[0,1,2,3,4,5].map(i=>((mo-1-(5-i))%12+12)%12+1);
+  const rows=S.services.map(s=>{
+    const row=trendRow(m,s.id),lk=trendLocked(m,s.id),un=!!ui.trendUnlock[m+'__'+s.id],gray=row.carry&&!un;
+    const st=lk?['提出済み（編集不可）','st-submitted']:trendFilled(row.values)&&row.saved?['入力済み','st-approved']:['入力待ち','st-empty'];
+    return `<div class="card trow" data-svc="${s.id}"><div class="th"><span class="dot" style="background:${s.color}"></span><b>${esc(s.name)}</b><span class="pill ${st[1]}">${st[0]}</span><span class="spacer"></span>${row.carry&&!lk?`<button class="btn sm" data-unlock="${s.id}">${un?'前月までのデータをロック':'前月までのデータを編集'}</button>`:''}</div>
+     <div class="tg">${labels.map((l,i)=>`<label><span>${l}月</span><input type="number" min="0" inputmode="numeric" data-i="${i}" value="${esc(row.values[i])}" ${lk||(gray&&i<5)?'disabled':''} class="${gray&&i<5?'gray':''}"></label>`).join('')}</div>
+     ${lk?'<p class="note" style="margin:8px 0 0">事業部長が提出済みのため、編集できません。取り下げられると、また編集できます。</p>':''}</div>`;}).join('');
+  $('#main').innerHTML=`<div class="pane" style="max-width:820px"><button class="btn sm" id="tBack" style="margin-bottom:14px">← ホームに戻る</button>
+   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px"><h2 style="margin:0">件数データ</h2><select id="tMonth" style="width:auto">${monthOptions().map(x=>`<option value="${x}" ${x===m?'selected':''}>${mLabel(x)}</option>`).join('')}</select></div>
+   <p class="note" style="margin:0 0 14px">各事業の「直近6か月の依頼件数」（${labels[0]}月〜${labels[5]}月）を入力します。入れた数値は、各事業の動向レポートの「直近の件数動向」のグラフに出ます。事業部長は入力できません。事業部長が提出すると、取り下げられるまで、ここでは変えられません。前の号の数値は、自動で引き継ぎます（グレーの欄）。直したいときは、「前月までのデータを編集」を押してください。</p>
+   ${rows}</div>`;
+  $('#tBack').onclick=()=>{ui.tab='home';render();};
+  $('#tMonth').onchange=e=>{ui.trendMonth=e.target.value;render();};
+  document.querySelectorAll('[data-unlock]').forEach(b=>b.onclick=()=>{const k=m+'__'+b.dataset.unlock;ui.trendUnlock[k]=!ui.trendUnlock[k];renderKeep();});
+  document.querySelectorAll('.trow').forEach(card=>card.querySelectorAll('input').forEach(inp=>inp.onchange=()=>saveTrend(m,card.dataset.svc,card)));
+}
+async function saveTrend(m,id,card){
+  const row=trendRow(m,id),vals=[...card.querySelectorAll('input')].map(i=>i.value.trim());
+  if(vals.some(v=>v!==''&&(isNaN(Number(v))||Number(v)<0))){toast('数字（0以上）で入力してください');return;}
+  const t={month:m,service:id,values:vals,carry:row.carry,by:{name:me.name,email:me.email},at:new Date().toISOString()};
+  TREND[key(m,id)]=t;
+  try{
+    await store.setTrend(m,id,t);toast('保存しました');
+    const pill=card.querySelector('.pill');if(pill){const ok=trendFilled(vals);pill.textContent=ok?'入力済み':'入力待ち';pill.className='pill '+(ok?'st-approved':'st-empty');}
+    updateBell();
+  }catch(e){toast('保存できませんでした：'+(e.message||e));}
+}
 function viewHome(){
   const ents=[];
   const cur=curIssue();
@@ -940,7 +996,7 @@ function viewHome(){
     return `<div class="gcell hc" data-open="${m}|${s.id}">${canDel?`<button class="more" data-more="${m}|${s.id}" aria-label="メニュー">･･･</button><div class="cmenu" data-menu="${m}|${s.id}"><button data-rm="${m}|${s.id}">削除</button></div>`:''}<div class="cap"><b>${esc(s.name)}</b><span>${mShort(m)}</span></div><div class="pres" data-pm="${m}" data-ps="${s.id}">${presHtml(m,s.id)}</div>${scaled(pageHtml(s,r,m),200)}
     <div><span class="pill ${STATUS[st][1]}">${STATUS[st][0]}</span> <span class="note">${r.updatedBy?esc(r.updatedBy.name)+' '+fmt(r.updatedAt):''}</span></div>${driveChip(m,s.id)}
 </div>`;};
-  $('#main').innerHTML=`<div class="pane"><div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;flex-wrap:wrap"><h2 style="margin:0">${mLabel(cur)}</h2><span class="pill st-submitted">現在号</span>${me.sim?`<button class="btn sm" id="endSim" title="自分だけの表示です">テスト表示中：${me.sim.replace(/-0?/g,'/')} として表示 ✕</button>`:''}<span class="deadline">${deadlineInfo()}</span><span class="spacer"></span><button class="btn" id="goLog">📁 ログ</button>${can?'<button class="btn pri" id="new">＋ 新規作成</button>':''}</div>
+  $('#main').innerHTML=`<div class="pane"><div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;flex-wrap:wrap"><h2 style="margin:0">${mLabel(cur)}</h2><span class="pill st-submitted">現在号</span>${me.sim?`<button class="btn sm" id="endSim" title="自分だけの表示です">テスト表示中：${me.sim.replace(/-0?/g,'/')} として表示 ✕</button>`:''}<span class="deadline">${deadlineInfo()}</span><span class="spacer"></span><button class="btn" id="goLog">📁 ログ</button>${canTrend()?'<button class="btn" id="goTrend">📈 件数データ</button>':''}${can?'<button class="btn pri" id="new">＋ 新規作成</button>':''}</div>
    <p class="note" style="margin:0 0 18px">現在号のレポートが表示されます。号が変わると、過去の号は自動で「ログ」（事業部→年のフォルダ）に移ります。</p>
    ${can?'':`<div class="viewonly"><span>閲覧のみのアカウントです。編集・削除をするには、権限が必要です。</span>${myReq?'<b>権限を申請中です。承認されるまでお待ちください。</b>':'<button class="btn sm pri" id="reqEdit">編集権限を申請する</button>'}</div>`}
    ${missing.length&&can?`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:13px">${mLabel(cur)} 未提出：</b>${missing.map(s=>`<button class="btn sm" data-mk="${s.id}"><span class="dot" style="background:${s.color};display:inline-block;margin-right:6px"></span>${esc(s.name)}</button>`).join('')}</div>`:''}
@@ -949,6 +1005,7 @@ function viewHome(){
   $('#new')&&($('#new').onclick=()=>newDialog());
   $('#reqEdit')&&($('#reqEdit').onclick=async()=>{if(me.viewAs==='member'){toast('確認用の表示です。実際の申請は送られません');return;}try{await store.requestEdit();myReq={email:me.email,name:me.name,at:new Date().toISOString()};toast('権限を申請しました。管理者の承認をお待ちください');render();}catch(e){toast('申請に失敗しました：'+(e.message||e));}});
   $('#goLog').onclick=()=>{logPath={y:null,s:null};ui.tab='log';render();};
+  $('#goTrend')&&($('#goTrend').onclick=()=>{ui.tab='trend';render();});
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{const id=b.dataset.mk;if((S.reports[cur]||{})[id])openReport(cur,id);else newDialog(id);});
   document.querySelectorAll('.hc[data-open]').forEach(c=>c.onclick=e=>{if(e.target.closest('.more,.cmenu'))return;const [m,id]=c.dataset.open.split('|');openReport(m,id);});
   document.querySelectorAll('[data-more]').forEach(b=>b.onclick=e=>{e.stopPropagation();const menu=document.querySelector(`[data-menu="${b.dataset.more}"]`),was=menu.classList.contains('open');document.querySelectorAll('.cmenu.open').forEach(x=>x.classList.remove('open'));if(!was)menu.classList.add('open');});
@@ -1039,7 +1096,7 @@ function nextMonth(m){const [y,mo]=m.split('-').map(Number),d=new Date(y,mo,1);r
 
 /* 提出：必須項目と文字数を確認 → 提出済みにする → PDFの保存画面を開く */
 async function submitReport(m,svc,r){
-  const e=validate(r);
+  const e=validate(r,m,svc.id);
   if(e.length){
     window._tried=ui.month+'|'+ui.svc;if(V2(r)&&ui.tab==='edit')markV2(r);
     const box=$('#errs');
@@ -1047,6 +1104,7 @@ async function submitReport(m,svc,r){
     else toast('提出できません：'+e[0]);
     return false;
   }
+  if(V2(r))r.chart=chartVals(r,m,svc.id).map(String);   // 提出した時点の数値を、レポートに写す（提出後は、この数値で固定）
   /* 本番（ログイン済み）のときは、PDFを作って、GAS経由で共有ドライブに入れる。入れられたら、提出済みにする（失敗したら、提出しない） */
   let stored=null;
   if(CFG.gasUrl&&auth&&auth.currentUser){
@@ -1102,9 +1160,9 @@ function viewEdit(){
     return `<div class="f sub"><label><span>${name}の並べ方</span></label><select data-lay="${key}">${kind==='row'?o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2列）')+o('stack','縦並び（1列）'):o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2件は2列、3件は1行ずつ）')+o('stack','縦並び（1列）')}</select></div>`;};
   const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
-  const [cy0,cmo]=prevMonth(m).split('-').map(Number);r.chart??=['','','','','',''];
-  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc(r.chart[i])}"></label>`).join('')}</div></div>`;
-  const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
+  const cmo=Number(prevMonth(m).split('-')[1]),cv=chartVals(r,m,svc.id),cdone=trendFilled(cv);
+  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数</span><span class="cnt ${cdone?'':'over'}">${cdone?'入力済み（CS部長が入力）':'CS部長の入力待ち'}</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<div style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<b style="font-size:14px;color:var(--ink)">${String(cv[i]??'').trim()!==''?esc(cv[i]):'—'}</b></div>`).join('')}</div><p class="note" style="margin:8px 0 0">この数値は、CS部長（または管理者）が、ホームの「件数データ」で入力します。事業部長は入力できません。</p></div>`;
+  const tail=V2(r)?`<div class="card" id="chartCard"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
       <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}${lay('row')}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
       <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ','message',limitForKey(r,'message'),7)}</div>
@@ -1157,7 +1215,7 @@ ${tail}
   $('#submitBtn')?.addEventListener('click',()=>submitReport(m,svc,r));
   $('#withdraw')?.addEventListener('click',async()=>{r.status='draft';await flush();renderKeep();toast('提出を取り下げました');});
   $('#pdf1').onclick=()=>{   // 提出できない内容（入力もれ・はみ出し）のときは、PDFも保存できない
-    if(!['submitted','approved'].includes(effStatus(m,svc.id))){const e=validate(r);
+    if(!['submitted','approved'].includes(effStatus(m,svc.id))){const e=validate(r,m,svc.id);
       if(e.length){window._tried=ui.month+'|'+ui.svc;if(V2(r))markV2(r);const box=$('#errs');
         if(box){box.innerHTML=`<div class="errs">PDFを保存できません。以下を直してください。<ul>${e.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;box.scrollIntoView({behavior:'smooth'});}
         toast('PDFを保存できません：'+e[0]);return;}}
