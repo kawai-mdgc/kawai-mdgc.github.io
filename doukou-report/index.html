@@ -356,6 +356,29 @@ function editLevel(m,id){
   if(isPast(m))return isHead(id)||grantFor(m,id)?'yes':'log';
   const st=effStatus(m,id);return st==='submitted'||st==='approved'?'submitted':'yes';
 }
+const isSub=r=>!!r&&['submitted','approved'].includes(r.status);
+/* ログ（過去号）で、提出済みのレポートを直すときは、管理者が承認するまで「仮保存」（公開中の内容は変えない） */
+const viaPending=(m,id)=>isPast(m)&&isSub((S.reports[m]||{})[id])&&editLevel(m,id)==='yes';
+const pendClone=b=>{const c=JSON.parse(JSON.stringify(b));['createdBy','createdAt','updatedBy','updatedAt','history','updated','pending','drive','edits','_by','_at'].forEach(k=>delete c[k]);return c;};
+/* 先月のレポートから引き継ぐ件数：先月の「直近6か月」の2〜6番目が、今月の1〜5番目になる（先月に数字が入っているものだけ） */
+function carryChart(m,id){
+  const out=[null,null,null,null,null],p=(S.reports[prevMonth(m)]||{})[id];
+  if(!p||!V2(p)||!Array.isArray(p.chart))return out;
+  for(let i=0;i<5;i++){const v=p.chart[i+1];if(String(v).trim()!==''&&!isNaN(Number(v))&&Number(v)>=0)out[i]=String(v).trim();}
+  return out;
+}
+/* 公開中の内容(a)と、仮保存の内容(b)の違いを、項目ごとに出す */
+function diffReport(a,b,m){
+  const out=[],S2=x=>String(x==null?'':x).trim(),push=(label,x,y)=>{x=S2(x);y=S2(y);if(x!==y)out.push({label,before:x,after:y});};
+  const it=(r,k,i,f)=>((r[k]||[])[i]||{})[f];
+  [['updates','今月のプロダクトアップデート'],['plans','今後のアップデート予定']].forEach(([k,nm])=>{for(let i=0;i<3;i++){push(`${nm}${i+1} 見出し`,it(a,k,i,'title'),it(b,k,i,'title'));push(`${nm}${i+1} 本文`,it(a,k,i,'body'),it(b,k,i,'body'));}});
+  [['count','直近の件数動向（コメント）'],['ad','直近の広告動向'],['advice','ワンポイントアドバイス'],['message','運営者からのメッセージ']].forEach(([k,nm])=>push(nm,a[k],b[k]));
+  const cmo=Number(prevMonth(m).split('-')[1]);
+  for(let i=0;i<6;i++)push(`件数 ${((cmo-1-(5-i))%12+12)%12+1}月`,(a.chart||[])[i],(b.chart||[])[i]);
+  const ln={auto:'自動',side:'横並び',stack:'縦並び',side2:'広告とアドバイスを横並び'};
+  [['updLay','アップデートの並べ方'],['planLay','予定の並べ方'],['rowLay','件数・広告の並べ方'],['layout','レイアウト']].forEach(([k,nm])=>{const x=a[k]||'auto',y=b[k]||'auto';if(x!==y)out.push({label:nm,before:ln[x]||x,after:ln[y]||y});});
+  return out;
+}
 const adminUI=()=>!!(me&&me.isAdmin&&(!me.viewAs||me.viewAs==='admin'));   // 「見え方の確認」で事業部長・メンバーを選んでいる間は、管理者の画面を出さない
 /* 通知：管理者には権限の申請、編集できる人には「提出期限の前日・当日・超過」の提出のお願いを出す */
 const startOfDay=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
@@ -363,6 +386,7 @@ let notifs=[], notices=[];   // notices：通知ボットが書き込む「管�
 function buildNotifs(){
   const out=[];if(!me)return out;
   if(adminUI())requests.slice().sort((a,b)=>String(a.at)<String(b.at)?-1:1).forEach(x=>out.push({kind:'info',title:'編集権限の申請',text:`${x.name}さんが編集権限を申請しています。押すと内容を確認できます。`,go:{req:x.email}}));
+  if(adminUI()){const pl=pendingList();if(pl.length)out.push({kind:'info',diff:-2,title:`ログの修正の承認待ち（${pl.length}件）`,text:pl.slice(0,3).map(x=>`${x.svc.name} ${mShort(x.m)}`).join('、')+(pl.length>3?` ほか${pl.length-3}件`:'')+' ／ 押すと、一覧で確認・承認できます。',go:{tab:'review'}});}
   if(adminUI())notices.filter(n=>!n.resolved).forEach(n=>out.push({kind:'warn',diff:-1,title:`${n.issue||''} 18時：完了していない事業があります`,text:(n.lines||[]).join(' ／ ')+'　押すと確認済みにできます。',go:{notice:n.id}}));
   if(driveOn())Object.keys(drive).sort().forEach(k=>{const x=drive[k],sv=svcById(x.service);if(!sv||x.month<curIssue()||!inScope(x.service))return;
     const nm=`${sv.name} ${mShort(x.month)}`;
@@ -392,7 +416,7 @@ function updateBell(){
   const show=notifs.map((x,i)=>({x,i})).filter(o=>!!o.x.list===(bellTab==='c'));
   $('#bellMenu').innerHTML=(hasList?`<div class="btabs">${tab('n','通知')}${tab('c','チェックリスト')}</div>`:`<div class="nhead">通知</div>`)+(show.length?show.map(({x,i})=>`<button class="nitem ${x.kind}" data-n="${i}"><b>${x.mark?esc(x.mark)+' ':''}${esc(x.title)}</b>${esc(x.text)}</button>`).join(''):`<div class="nempty">${bellTab==='c'?'チェックする項目はありません。':'新しい通知はありません。'}</div>`);
   document.querySelectorAll('#bellMenu [data-bt]').forEach(t=>t.onclick=e=>{e.stopPropagation();bellTab=t.dataset.bt;updateBell();});
-  document.querySelectorAll('#bellMenu [data-n]').forEach(btn=>btn.onclick=()=>{const g=notifs[+btn.dataset.n].go;$('#bellMenu').classList.remove('open');if(!g)return;if(g.notice){const n=notices.find(x=>x.id===g.notice);if(n&&confirm(`${n.issue||''}\n18時の時点で、まだ完了していない事業があります。\n\n${(n.lines||[]).join('\n')}\n\n確認済みにしますか？（ベルから消えます）`))store.resolveNotice(n.id).then(()=>{toast('確認済みにしました');updateBell();}).catch(e=>toast('失敗しました：'+(e.message||e)));return;}if(g.lreq){showLogReq(g.lreq);return;}if(g.drive){showDrive(g.drive);return;}if(g.req){showRequest(g.req);return;}if(g.decision){showDecision(g.decision);return;}guardLeave(()=>{if(g.open)openReport(g.open[0],g.open[1],'home');else{ui.tab=g.tab;render();}});});
+  document.querySelectorAll('#bellMenu [data-n]').forEach(btn=>btn.onclick=()=>{const g=notifs[+btn.dataset.n].go;$('#bellMenu').classList.remove('open');if(!g)return;if(g.notice){const n=notices.find(x=>x.id===g.notice);if(n&&confirm(`${n.issue||''}\n18時の時点で、まだ完了していない事業があります。\n\n${(n.lines||[]).join('\n')}\n\n確認済みにしますか？（ベルから消えます）`))store.resolveNotice(n.id).then(()=>{toast('確認済みにしました');updateBell();}).catch(e=>toast('失敗しました：'+(e.message||e)));return;}if(g.lreq){showLogReq(g.lreq);return;}if(g.drive){showDrive(g.drive);return;}if(g.req){showRequest(g.req);return;}if(g.decision){showDecision(g.decision);return;}guardLeave(()=>{if(g.open)openReport(g.open[0],g.open[1],g.open[2]||'home');else{ui.tab=g.tab;render();}});});
 }
 /* 承認・却下の結果の通知：確認したら既読にする（このブラウザに記録） */
 const readKey=()=>'doukou-read-'+ek(me&&me.email);
@@ -491,13 +515,13 @@ let snap={}, cfgSnap='', saveTimer=null;
 const bodyJson=r=>{const c={...r};META.forEach(k=>delete c[k]);return JSON.stringify(c);};
 const clone=o=>JSON.parse(JSON.stringify(o));
 const who=()=>({name:me.name,email:me.email});
-const ACT={create:'作成',edit:'編集',submit:'提出',approve:'承認',withdraw:'提出を取り下げ',reject:'差し戻し',import:'取り込み'};
+const ACT={create:'作成',edit:'編集',submit:'提出',approve:'承認',withdraw:'提出を取り下げ',reject:'差し戻し',import:'取り込み',pend:'ログの修正を仮保存',logok:'ログの修正を承認',logng:'ログの修正を取り消し'};
 const pad=n=>String(n).padStart(2,'0');
 function fmt(iso){if(!iso)return '';const d=new Date(iso);return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;}
 function touch(r,action,w,now){
   r.updatedBy=w;r.updatedAt=now;r.updated=fmt(now);r.history??=[];
   const last=r.history[r.history.length-1];
-  if(action==='edit'&&last&&last.action==='edit'&&last.by.email===w.email&&Date.parse(now)-Date.parse(last.at)<600000)last.at=now;
+  if((action==='edit'||action==='pend')&&last&&last.action===action&&last.by.email===w.email&&Date.parse(now)-Date.parse(last.at)<600000)last.at=now;
   else r.history.push({at:now,by:w,action});
   if(r.history.length>40)r.history=r.history.slice(-40);
 }
@@ -507,10 +531,13 @@ async function flush(){
   clearTimeout(saveTimer);saveTimer=null;if(!me||!store||!me.canEdit)return;
   const now=new Date().toISOString(),w=who(),jobs=[],seen=new Set();
   Object.keys(S.reports).forEach(m=>Object.keys(S.reports[m]).forEach(id=>{
-    const r=S.reports[m][id],k=key(m,id);seen.add(k);const b=bodyJson(r);if(snap[k]===b)return;
+    const r=S.reports[m][id],k=key(m,id);seen.add(k);
+    if(r.pending&&!diffReport(r,r.pending,m).length)delete r.pending;   // 公開中の内容と同じになったら、仮保存は要らない
+    const b=bodyJson(r);if(snap[k]===b)return;
     const prev=snap[k]?JSON.parse(snap[k]):null;let action='edit';
     if(!prev){action='create';if(!r.createdBy){r.createdBy=w;r.createdAt=now;}}
     else if(prev.status!==r.status){action=r.status==='submitted'?'submit':r.status==='approved'?'approve':(prev.status==='submitted'||prev.status==='approved')?(r.note&&r.note!==prev.note?'reject':'withdraw'):'edit';}
+    if(action==='edit'&&prev){const a1={...prev},b1=JSON.parse(b);delete a1.pending;delete b1.pending;if(JSON.stringify(a1)===JSON.stringify(b1))action='pend';}   // 公開中の内容は同じで、仮保存だけが変わった
     touch(r,action,w,now);snap[k]=b;jobs.push(store.setReport(m,id,r));
   }));
   Object.keys(snap).forEach(k=>{if(!seen.has(k)){const [m,id]=k.split('__');delete snap[k];jobs.push(store.delReport(m,id));}});
@@ -526,7 +553,7 @@ function renderKeep(focusKey){
   if(focusKey){const el=document.querySelector(`[data-k="${focusKey}"]`);if(el)el.focus({preventScroll:true});}
 }
 /* 入力画面の「作成・編集の情報」と履歴だけを差し替える（フォームは再描画しない＝スクロールや入力中の文字が飛ばない） */
-const HIST_SHOW=['create','edit','import','submit','withdraw'];
+const HIST_SHOW=['create','edit','import','submit','withdraw','pend','logok','logng'];
 function metaHtml(m,svc,r){const st=effStatus(m,svc.id);
   return `${mLabel(m)} ／ 担当：${esc(svc.headName||svc.owner)} ／ <span class="pill ${STATUS[st][1]}">${STATUS[st][0]}</span>${r.createdBy?`<br>作成：${esc(r.createdBy.name)}（${fmt(r.createdAt)}）　最終編集：${esc((r.updatedBy||r.createdBy).name)}（${fmt(r.updatedAt||r.createdAt)}）`:''}`;}
 function histHtml(r){const l=(r.history||[]).filter(h=>HIST_SHOW.includes(h.action));
@@ -534,7 +561,7 @@ function histHtml(r){const l=(r.history||[]).filter(h=>HIST_SHOW.includes(h.acti
 function patchEditInfo(){
   if(ui.tab!=='edit')return;const svc=svcById(ui.svc);if(!svc)return;
   const r=peek(ui.month,svc.id),mt=document.querySelector('.form .meta'),h=document.querySelector('.form .hist');
-  if(mt)mt.innerHTML=metaHtml(ui.month,svc,r);if(h)h.innerHTML=histHtml(r);
+  if(mt)mt.innerHTML=metaHtml(ui.month,svc,r);if(h)h.innerHTML=histHtml(r);paintPend();
 }
 const isTyping=()=>document.activeElement&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName);
 const indexSnap=()=>{snap={};Object.keys(S.reports).forEach(m=>Object.keys(S.reports[m]).forEach(id=>{snap[key(m,id)]=bodyJson(S.reports[m][id]);}));cfgSnap=JSON.stringify([S.deadlineDay,S.services]);};
@@ -925,9 +952,9 @@ function printPages(list,title){const pr=$('#printRoot');pr.innerHTML=list.join(
 function render(){
   updateBell();
   {const sg=ui.tab==='edit'?ui.month+'|'+ui.svc:'';if(sg!==lastPresSig){lastPresSig=sg;beat();}}
-  if(!['home','log','edit'].concat(adminUI()?['settings']:[]).includes(ui.tab))ui.tab='home';
+  if(!['home','log','edit'].concat(adminUI()?['settings','review']:[]).includes(ui.tab))ui.tab='home';
   $('#tabs').innerHTML='';
-  ({home:viewHome,log:viewLog,edit:viewEdit,settings:viewSettings,all:viewAll,admin:viewAdmin,spec:viewSpec})[ui.tab]();
+  ({home:viewHome,log:viewLog,edit:viewEdit,review:viewReview,settings:viewSettings,all:viewAll,admin:viewAdmin,spec:viewSpec})[ui.tab]();
 }
 
 
@@ -989,12 +1016,14 @@ function viewHome(){
   $('#main').innerHTML=`<div class="pane"><div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;flex-wrap:wrap"><h2 style="margin:0">${mLabel(cur)}</h2><span class="pill st-submitted">現在号</span>${me.sim?`<button class="btn sm" id="endSim" title="自分だけの表示です">テスト表示中：${me.sim.replace(/-0?/g,'/')} として表示 ✕</button>`:''}<span class="deadline">${deadlineInfo()}</span><span class="spacer"></span><button class="btn" id="goLog">📁 ログ</button>${can?'<button class="btn pri" id="new">＋ 新規作成</button>':''}</div>
    <p class="note" style="margin:0 0 18px">現在号のレポートが表示されます。号が変わると、過去の号は自動で「ログ」（事業部→年のフォルダ）に移ります。</p>
    ${can?'':`<div class="viewonly"><span>閲覧のみのアカウントです。編集・削除をするには、権限が必要です。</span>${myReq?'<b>権限を申請中です。承認されるまでお待ちください。</b>':'<button class="btn sm pri" id="reqEdit">編集権限を申請する</button>'}</div>`}
+   ${adminUI()&&pendingList().length?`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-color:#e0b34a;background:#fffaf0"><b style="font-size:13px">ログの修正の承認待ち：${pendingList().length}件</b><span class="spacer"></span><button class="btn sm pri" id="goReview">確認する</button></div>`:''}
    ${missing.length&&can?`<div class="card" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:13px">${mLabel(cur)} 未提出：</b>${missing.map(s=>`<button class="btn sm" data-mk="${s.id}"><span class="dot" style="background:${s.color};display:inline-block;margin-right:6px"></span>${esc(s.name)}</button>`).join('')}</div>`:''}
    ${ents.length?`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(236px,1fr))">${ents.map(card).join('')}</div>`:'<div class="card" style="text-align:center;padding:48px"><p class="note">現在号のレポートはまだありません。「＋ 新規作成」から始めましょう。</p></div>'}</div>`;
   $('#endSim')&&($('#endSim').onclick=()=>{me.sim=null;render();toast('テスト表示を終了しました');});
   $('#new')&&($('#new').onclick=()=>newDialog());
   $('#reqEdit')&&($('#reqEdit').onclick=async()=>{if(me.viewAs==='member'){toast('確認用の表示です。実際の申請は送られません');return;}try{await store.requestEdit();myReq={email:me.email,name:me.name,at:new Date().toISOString()};toast('権限を申請しました。管理者の承認をお待ちください');render();}catch(e){toast('申請に失敗しました：'+(e.message||e));}});
   $('#goLog').onclick=()=>{logPath={y:null,s:null};ui.tab='log';render();};
+  $('#goReview')&&($('#goReview').onclick=()=>{ui.tab='review';render();});
   document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{const id=b.dataset.mk;if((S.reports[cur]||{})[id])openReport(cur,id);else newDialog(id);});
   document.querySelectorAll('.hc[data-open]').forEach(c=>c.onclick=e=>{if(e.target.closest('.more,.cmenu'))return;const [m,id]=c.dataset.open.split('|');openReport(m,id);});
   document.querySelectorAll('[data-more]').forEach(b=>b.onclick=e=>{e.stopPropagation();const menu=document.querySelector(`[data-menu="${b.dataset.more}"]`),was=menu.classList.contains('open');document.querySelectorAll('.cmenu.open').forEach(x=>x.classList.remove('open'));if(!was)menu.classList.add('open');});
@@ -1012,7 +1041,7 @@ function viewLog(){
   let body='';
   if(!past.length) body='<div class="card" style="text-align:center;padding:48px"><p class="note">過去号はまだありません。号が変わると、ここに事業部別・年別で自動保管されます。</p></div>';
   else if(!logPath.s){
-    body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${S.services.filter(s=>past.some(p=>p.b===s.id)).map(s=>folder(esc(s.name),past.filter(p=>p.b===s.id).length+'件',`data-ls="${s.id}"`,s.color)).join('')}</div>`;
+    body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${S.services.filter(s=>past.some(p=>p.b===s.id)).map(s=>folder(esc(s.name),past.filter(p=>p.b===s.id).length+'件'+(past.filter(p=>p.b===s.id&&peek(p.m,p.s.id).pending).length?` ／ 承認待ち${past.filter(p=>p.b===s.id&&peek(p.m,p.s.id).pending).length}件`:''),`data-ls="${s.id}"`,s.color)).join('')}</div>`;
   } else if(!logPath.y){
     const inS=past.filter(p=>p.b===logPath.s),ys=[...new Set(inS.map(p=>p.y))].sort();
     body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">${ys.map(y=>folder(y+'年',inS.filter(p=>p.y===y).length+'件',`data-ly="${y}"`)).join('')}</div>`;
@@ -1020,7 +1049,7 @@ function viewLog(){
     const items=past.filter(p=>p.y===logPath.y&&p.b===logPath.s);
     body=`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(236px,1fr))">${items.map(({m,s})=>{const st=effStatus(m,s.id),r=peek(m,s.id);
       return `<div class="gcell hc" data-open="${m}|${s.id}"><button class="more" data-more="${m}|${s.id}" aria-label="メニュー">･･･</button><div class="cmenu" data-menu="${m}|${s.id}"><button class="neutral" data-lp="${m}|${s.id}">PDF</button></div><div class="cap"><b>${esc(s.name)}</b><span>${mShort(m)}</span></div><div class="pres" data-pm="${m}" data-ps="${s.id}">${presHtml(m,s.id)}</div>${scaled(pageHtml(s,r,m),200)}
-      <div><span class="pill ${STATUS[st][1]}">${STATUS[st][0]}</span> <span class="note">${r.updatedBy?esc(r.updatedBy.name)+' '+fmt(r.updatedAt):''}</span></div></div>`;}).join('')}</div>`;
+      <div><span class="pill ${STATUS[st][1]}">${STATUS[st][0]}</span>${r.pending?' <span class="pill st-empty">修正の承認待ち</span>':''} <span class="note">${r.updatedBy?esc(r.updatedBy.name)+' '+fmt(r.updatedAt):''}</span></div></div>`;}).join('')}</div>`;
   }
   $('#main').innerHTML=`<div class="pane"><button class="btn sm" id="logHome" style="margin-bottom:14px">← ホームに戻る</button><h2>ログ</h2>${crumbs}${body}</div>`;
   $('#logHome').onclick=()=>{ui.tab='home';render();};
@@ -1134,10 +1163,82 @@ function guardLeave(next){
   d.querySelector('#lvLeave').onclick=()=>{d.remove();next();};
   d.querySelector('#lvSubmit').onclick=async()=>{d.remove();if(await submitReport(ui.month,svc,r))next();};
 }
+/* 承認待ちの修正の一覧（新しい順） */
+function pendingList(){
+  const out=[];Object.keys(S.reports).forEach(m=>Object.keys(S.reports[m]).forEach(id=>{const b=S.reports[m][id],svc=svcById(id);if(b&&b.pending&&svc)out.push({m,id,svc,b});}));
+  return out.sort((a,b)=>String(b.b.pending._at)<String(a.b.pending._at)?-1:1);
+}
+const dLine=(cls,lab,v,col,bg)=>`<div style="background:${bg};border-radius:6px;padding:5px 8px;white-space:pre-wrap;word-break:break-all"><span style="color:${col};font-weight:700;margin-right:6px">${lab}</span>${v?esc(v):'<span class="note">（空）</span>'}</div>`;
+const diffItem=d=>`<div style="border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 12px;font-size:13px"><b style="font-size:12px;color:var(--sub)">${esc(d.label)}</b><div style="margin-top:4px;display:grid;gap:4px">${dLine('b','修正前',d.before,'var(--ng)','#fdeceb')}${dLine('a','修正後',d.after,'var(--ok)','#e2f4ea')}</div></div>`;
+/* 1か所だけ見せて、残りは「ほかN か所を見る」で開く */
+const diffHtml=(ds,open)=>{const k=open?ds.length:1,head=ds.slice(0,k),rest=ds.slice(k);
+  return `<div style="display:grid;gap:8px">${head.map(diffItem).join('')}${rest.length?`<details><summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--blue);padding:4px 2px">ほか${rest.length}か所を見る</summary><div style="display:grid;gap:8px;margin-top:8px">${rest.map(diffItem).join('')}</div></details>`:''}</div>`;};
+function viewReview(){
+  const list=pendingList(),isAd=adminUI();
+  $('#main').innerHTML=`<div class="pane"><div style="max-width:760px"><button class="btn sm" id="rvHome" style="margin-bottom:14px">← ホームに戻る</button>
+   <h2 style="margin:0 0 4px">ログの修正の承認待ち <small style="font-size:13px;color:var(--sub);font-weight:600">${list.length}件</small></h2>
+   <p class="note" style="margin:0 0 16px">ログの提出済みレポートを修正すると、ここに並びます。承認すると公開中の内容に反映され、DriveのPDFも新しくなります。</p>
+   <div id="errs"></div>
+   ${list.length?list.map(({m,id,svc,b})=>{const p=b.pending,ds=diffReport(b,p,m);
+     return `<div class="card" style="border-color:#e0b34a;background:#fffaf0" data-rv="${m}|${id}"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><span class="dot" style="background:${svc.color}"></span><b>${esc(svc.name)}</b><span class="pill st-submitted">${mLabel(m)}</span><span class="spacer"></span><span class="note">${esc((p._by||{}).name||'')}さん　${fmt(p._at)}　${ds.length}か所</span></div>
+      <div class="note" style="margin-bottom:10px">${esc(ds.slice(0,4).map(d=>d.label).join('、'))}${ds.length>4?` ほか${ds.length-4}か所`:''}</div>
+      <details><summary style="cursor:pointer;font-weight:600;font-size:13px;padding:4px 0 10px">修正前と修正後を見る</summary>${diffHtml(ds,false)}</details>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${isAd?`<button class="btn pri" data-rok="${m}|${id}">承認する</button><button class="btn" data-rng="${m}|${id}">差し戻す</button>`:''}<button class="btn" data-ropen="${m}|${id}">レポートを開く</button></div></div>`;}).join(''):'<div class="card" style="text-align:center;padding:40px"><p class="note" style="margin:0">承認待ちの修正はありません。</p></div>'}
+  </div></div>`;
+  $('#rvHome').onclick=()=>{ui.tab='home';render();};
+  const sv=s=>{const [m,id]=s.split('|');return [m,svcById(id)];};
+  document.querySelectorAll('[data-rok]').forEach(b=>b.onclick=()=>approvePending(...sv(b.dataset.rok)));
+  document.querySelectorAll('[data-rng]').forEach(b=>b.onclick=()=>discardPending(...sv(b.dataset.rng)));
+  document.querySelectorAll('[data-ropen]').forEach(b=>b.onclick=()=>{const [m,id]=b.dataset.ropen.split('|');openReport(m,id,'review');});
+}
+function paintPend(){   // 「修正の承認待ち」の枠を、いまの状態で描き直す（入力中でも、入力欄は触らない）
+  const box=$('#pendBox');if(!box||ui.tab!=='edit')return;const svc=svcById(ui.svc);if(!svc)return;
+  const b=peek(ui.month,svc.id);box.innerHTML=b.pending?pendPanel(ui.month,svc,b):'';
+  $('#pdOk')?.addEventListener('click',()=>approvePending(ui.month,svc));
+  $('#pdNg')?.addEventListener('click',()=>discardPending(ui.month,svc));
+}
+function pendPanel(m,svc,b){
+  const p=b.pending,ds=diffReport(b,p,m),isAd=adminUI(),mine=p._by&&me&&String(p._by.email).toLowerCase()===String(me.email).toLowerCase();
+  return `<div class="card" style="border-color:#e0b34a;background:#fffaf0"><h3>修正の承認待ち <small>${esc((p._by||{}).name||'')}さん　${fmt(p._at)}　${ds.length}か所</small></h3>
+   <p class="note" style="margin:0 0 10px">${isAd?'内容を確認して、「承認する」を押すと、公開中の内容に反映され、DriveのPDFも新しくなります。':'管理者が承認するまでは、公開中の内容（Driveのレポート）は変わりません。'}</p>
+   <div style="margin-bottom:12px">${diffHtml(ds,false)}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${isAd?'<button class="btn pri" id="pdOk">承認する</button><button class="btn" id="pdNg">差し戻す（修正を取り消す）</button>':(mine||isHead(svc.id))&&me.canEdit?'<button class="btn" id="pdNg">修正を取り消す</button>':''}</div></div>`;
+}
+async function approvePending(m,svc){
+  const b=getReport(m,svc.id),p=b.pending;if(!p)return;
+  const full=JSON.parse(JSON.stringify(b));{const c=pendClone(p);delete c.status;delete c.note;Object.assign(full,c);}delete full.pending;
+  const was=new Set(validate(JSON.parse(JSON.stringify(b)),m,svc.id)),e=validate(full,m,svc.id).filter(x=>!was.has(x));   // 修正する前からあった問題は、ここでは止めない（この修正で増えた問題だけ）
+  if(e.length){const box=$('#errs');if(box){box.innerHTML=`<div class="errs">承認できません。この修正で、次の問題が増えています。修正した人に、直してもらってください。<ul>${e.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;box.scrollIntoView({behavior:'smooth'});}else toast('承認できません：'+e[0]);return;}
+  const ds=diffReport(b,p,m);let stored=null;
+  if(CFG.gasUrl&&auth&&auth.currentUser){   // DriveのPDFを、新しい内容に差し替える（リンクは同じまま）
+    stored=await storeToDrive(svc,full,m);
+    if(!stored.ok){const msg='Driveに保存できなかったため、承認していません。もう一度、押してください。（理由：'+(stored.error||'不明')+'）';const box=$('#errs');if(box){box.innerHTML=`<div class="errs">${esc(msg)}</div>`;box.scrollIntoView({behavior:'smooth'});}else toast(msg);return;}
+  }
+  const now=new Date().toISOString(),w=who(),editor=p._by||null;
+  {const c=pendClone(p);delete c.status;delete c.note;Object.assign(b,c);}delete b.pending;
+  if(stored)b.drive={url:stored.url,fileId:stored.fileId,fileName:stored.fileName,storedAt:now,by:me.email,overwritten:true};
+  b.edits=[...(b.edits||[]),{at:now,editor,approver:w,changes:ds.slice(0,40)}].slice(-20);
+  touch(b,'logok',w,now);snap[key(m,svc.id)]=bodyJson(b);
+  try{await store.setReport(m,svc.id,b);}catch(x){toast('保存に失敗しました：'+(x.message||x));return;}
+  updateBell();renderKeep();toast(stored?'承認しました。DriveのPDFも新しくなりました':'承認しました（デモのため、Driveには保存していません）');
+}
+async function discardPending(m,svc){
+  const b=getReport(m,svc.id);if(!b.pending)return;
+  if(!confirm('仮保存の修正を取り消して、公開中の内容に戻します。よろしいですか？'))return;
+  const now=new Date().toISOString(),w=who();delete b.pending;touch(b,'logng',w,now);snap[key(m,svc.id)]=bodyJson(b);
+  try{await store.setReport(m,svc.id,b);}catch(x){toast('保存に失敗しました：'+(x.message||x));return;}
+  updateBell();renderKeep();toast('修正を取り消しました');
+}
 function viewEdit(){
   const m=ui.month,svc=svcById(ui.svc)||S.services[0];ui.svc=svc.id;
-  const r=getReport(m,svc.id),st=effStatus(m,svc.id);
+  const base=getReport(m,svc.id),st=effStatus(m,svc.id);
   const lv=editLevel(m,svc.id),locked=lv!=='yes';
+  const vp=viaPending(m,svc.id);   // ログの提出済みレポートの修正：仮保存の内容を編集する
+  const r=vp?(base.pending||pendClone(base)):base;
+  const attach=()=>{if(vp){base.pending=r;r._by=who();r._at=new Date().toISOString();}};
+  /* 先月から引き継いだ件数（グレーで、ここでは変更できない）。提出前のレポートだけ */
+  const carry=V2(r)&&lv==='yes'&&!isSub(base)?carryChart(m,svc.id):[null,null,null,null,null];
+  if(V2(r))r.chart??=['','','','','',''];carry.forEach((v,i)=>{if(v!==null)r.chart[i]=v;});
   const myLogReq=lv==='log'&&editReqs.find(x=>x.month===m&&x.service===svc.id&&String(x.email).toLowerCase()===(me.email||'').toLowerCase());
   const cnt=(v,l,k)=>`<span class="cnt ${cntCls(len(v),l)}" data-f="${k}">${cntText(len(v),l)}</span>`;
   const get=k=>k.split('.').reduce((o,x)=>o[x],r);
@@ -1148,8 +1249,9 @@ function viewEdit(){
     return `<div class="f sub"><label><span>${name}の並べ方</span></label><select data-lay="${key}">${kind==='row'?o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2列）')+o('stack','縦並び（1列）'):o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2件は2列、3件は1行ずつ）')+o('stack','縦並び（1列）')}</select></div>`;};
   const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
-  const cmo=Number(prevMonth(m).split('-')[1]);r.chart??=['','','','','',''];
-  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>`<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc(r.chart[i])}"></label>`).join('')}</div></div>`;
+  const cmo=Number(prevMonth(m).split('-')[1]);
+  const anyCarry=carry.some(v=>v!==null);
+  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>{const cl=i<5&&carry[i]!==null;return `<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc((r.chart||[])[i])}"${cl?' disabled title="先月のレポートから引き継いだ数字です" style="background:#f3f4f6;color:#9ca3af;cursor:not-allowed"':''}></label>`;}).join('')}</div>${anyCarry?'<p class="note" style="margin:8px 0 0">グレーの数字は、先月のレポートから引き継いだものです（ここでは変更できません）。直すときは、「ログ」で先月のレポートを修正してください。今月の分（右端）だけ入力します。</p>':''}</div>`;
   const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
       <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}${lay('row')}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
@@ -1161,11 +1263,13 @@ function viewEdit(){
       <div class="card"><h3>⑤ 運営者からのメッセージ</h3>${inp('メッセージ','message',LIM.message,6)}</div>`;
   $('#main').innerHTML=`
   <div class="form">
-    <button class="btn sm" id="back" style="margin-bottom:14px">← ${ui.back==='log'?'ログに戻る':'ホームに戻る'}</button>
+    <button class="btn sm" id="back" style="margin-bottom:14px">← ${ui.back==='log'?'ログに戻る':ui.back==='review'?'承認待ちの一覧に戻る':'ホームに戻る'}</button>
     <h2>${esc(svc.name)} <small style="font-size:13px;color:var(--sub);font-weight:600">${mLabel(m)}</small><span class="pres inl" data-pm="${m}" data-ps="${svc.id}">${presHtml(m,svc.id)}</span></h2>
-    <div class="meta">${metaHtml(m,svc,r)}</div>
-    ${r.note?`<div class="errs">差し戻しコメント：${esc(r.note)}</div>`:''}
+    <div class="meta">${metaHtml(m,svc,base)}</div>
+    ${base.note?`<div class="errs">差し戻しコメント：${esc(base.note)}</div>`:''}
     ${lv==='member'?'<div class="viewonly">閲覧のみです。編集するには、ホームから「編集権限を申請する」を押してください。</div>':lv==='submitted'?'<div class="viewonly"><span>提出済みです。内容を直すときは、下の「提出を取り下げる」を押してください。</span></div>':lv==='log'?`<div class="viewonly"><span>過去号（ログ）です。修正できるのは、管理者とこの事業の事業部長だけです。</span>${myLogReq?'<b>修正の許可を申請中です。</b>':'<button class="btn sm pri" id="reqLog">修正の許可を申請する</button>'}</div>`:''}
+    ${vp?'<div class="viewonly"><span>過去号（ログ）の提出済みレポートの修正です。修正しても、<b>管理者が承認するまでは「仮保存」</b>で、公開中の内容（Driveのレポート）は変わりません。右のプレビューは、仮保存の内容です。</span></div>':''}
+    <div id="pendBox"></div>
     <div id="errs"></div>
     <div id="v2hint"></div>
     <div class="${locked?'locked':''}" id="fields">
@@ -1177,17 +1281,18 @@ ${tail}
       <span class="spacer"></span>
       ${lv==='submitted'?'<button class="btn" id="withdraw">提出を取り下げる</button>':lv==='yes'&&!isPast(m)?'<button class="btn pri" id="submitBtn">提出</button>':''}
     </div>
-    <div class="card" style="margin-top:18px"><h3>作成・編集履歴</h3><div class="hist">${histHtml(r)}</div></div>
+    <div class="card" style="margin-top:18px"><h3>作成・編集履歴</h3><div class="hist">${histHtml(base)}</div></div>
     <p class="note" style="margin-top:10px">入力内容は自動で保存されます。入力が終わったら「提出」を押してください。誰がいつ編集したかが記録されます。</p>
   </div>
   <div class="previewCol"><div class="lay" id="lay"></div><div id="pv"></div><button class="btn sm" id="pdf1">このサービスのPDFを保存</button></div>`;
   $('#back').onclick=()=>guardLeave(()=>{ui.tab=ui.back||'home';render();});
-  document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';
+  document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{attach();r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';
     r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
     document.querySelectorAll('#fields .cnt').forEach(c=>{const k=c.dataset.f,l=limitForKey(r,k),n=len(k.split('.').reduce((o,x)=>o[x],r));c.textContent=cntText(n,l);c.className='cnt '+cntCls(n,l);});
     if(V2(r))markV2(r);draw(svc,r,m);});
   const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
   document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=()=>{
+    attach();
     const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=el.value;
     if(r.status==='empty')r.status='draft';
     r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
@@ -1196,14 +1301,15 @@ ${tail}
     draw(svc,r,m);});
   $('#copyPrev')?.addEventListener('click',()=>{const p=(S.reports[prevMonth(m)]||{})[svc.id];if(!p){toast('前月のデータがありません');return;}
     const c=structuredClone(p);c.status='draft';c.note='';S.reports[m][svc.id]=c;save();render();toast('前月の内容をコピーしました。更新してください');});
-  $('#bulk')?.addEventListener('click',()=>bulkDialog(r));
-  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.dataset.add;const n=nShow(k);r['n_'+k]=Math.min(3,n+1);if(r.status==='empty')r.status='draft';save();renderKeep(n<3?`${k}.${n}.title`:null);});
-  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.del.split(':');const n=nShow(k);r[k].splice(+i,1);r[k].push({title:'',body:''});r['n_'+k]=Math.max(1,n-1);save();renderKeep();});
+  $('#bulk')?.addEventListener('click',()=>{attach();bulkDialog(r);});
+  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const k=b.dataset.add;attach();const n=nShow(k);r['n_'+k]=Math.min(3,n+1);if(r.status==='empty')r.status='draft';save();renderKeep(n<3?`${k}.${n}.title`:null);});
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const [k,i]=b.dataset.del.split(':');attach();const n=nShow(k);r[k].splice(+i,1);r[k].push({title:'',body:''});r['n_'+k]=Math.max(1,n-1);save();renderKeep();});
   $('#reqLog')?.addEventListener('click',async()=>{try{await store.requestLogEdit(m,svc.id);toast('修正の許可を申請しました。承認をお待ちください');render();}catch(e){toast('申請に失敗しました：'+(e.message||e));}});
   $('#submitBtn')?.addEventListener('click',()=>submitReport(m,svc,r));
   $('#withdraw')?.addEventListener('click',async()=>{r.status='draft';await flush();renderKeep();toast('提出を取り下げました');});
+  paintPend();
   $('#pdf1').onclick=()=>{   // 提出できない内容（入力もれ・はみ出し）のときは、PDFも保存できない
-    if(!['submitted','approved'].includes(effStatus(m,svc.id))){const e=validate(r,m,svc.id);
+    if(vp||!['submitted','approved'].includes(effStatus(m,svc.id))){const e=validate(r,m,svc.id);
       if(e.length){window._tried=ui.month+'|'+ui.svc;if(V2(r))markV2(r);const box=$('#errs');
         if(box){box.innerHTML=`<div class="errs">PDFを保存できません。以下を直してください。<ul>${e.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;box.scrollIntoView({behavior:'smooth'});}
         toast('PDFを保存できません：'+e[0]);return;}}
