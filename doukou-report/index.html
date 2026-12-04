@@ -1007,7 +1007,7 @@ function viewHome(){
   const ents=[];
   const cur=curIssue();
   Object.keys(S.reports).filter(m=>m>=cur).sort().reverse().forEach(m=>svcList().forEach(s=>{if(S.reports[m][s.id])ents.push({m,s});}));
-  const missing=S.services.filter(s=>!['submitted','approved'].includes(((S.reports[cur]||{})[s.id]||{}).status));
+  const missing=S.services.filter(s=>!['','~2'].some(sf=>['submitted','approved'].includes(((S.reports[cur]||{})[s.id+sf]||{}).status)));   // 新旧どちらかが提出済みなら、未提出ではない
   const can=me.canEdit;
   const card=({m,s})=>{const st=effStatus(m,s.id),r=peek(m,s.id),canDel=can&&!['submitted','approved'].includes(st);   // 提出済みは削除もできない（取り下げてから）
     return `<div class="gcell hc" data-open="${m}|${s.id}">${canDel?`<button class="more" data-more="${m}|${s.id}" aria-label="メニュー">･･･</button><div class="cmenu" data-menu="${m}|${s.id}"><button data-rm="${m}|${s.id}">削除</button></div>`:''}<div class="cap"><b>${esc(s.name)}</b><span>${mShort(m)}</span></div><div class="pres" data-pm="${m}" data-ps="${s.id}">${presHtml(m,s.id)}</div>${scaled(pageHtml(s,r,m),200)}
@@ -1024,7 +1024,7 @@ function viewHome(){
   $('#reqEdit')&&($('#reqEdit').onclick=async()=>{if(me.viewAs==='member'){toast('確認用の表示です。実際の申請は送られません');return;}try{await store.requestEdit();myReq={email:me.email,name:me.name,at:new Date().toISOString()};toast('権限を申請しました。管理者の承認をお待ちください');render();}catch(e){toast('申請に失敗しました：'+(e.message||e));}});
   $('#goLog').onclick=()=>{logPath={y:null,s:null};ui.tab='log';render();};
   $('#goReview')&&($('#goReview').onclick=()=>{ui.tab='review';render();});
-  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{const id=b.dataset.mk;if((S.reports[cur]||{})[id])openReport(cur,id);else newDialog(id);});
+  document.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{const id=b.dataset.mk,rs=S.reports[cur]||{},own=rs[id+'~2']?id+'~2':rs[id]?id:null;if(own)openReport(cur,own);else newDialog(id);});
   document.querySelectorAll('.hc[data-open]').forEach(c=>c.onclick=e=>{if(e.target.closest('.more,.cmenu'))return;const [m,id]=c.dataset.open.split('|');openReport(m,id);});
   document.querySelectorAll('[data-more]').forEach(b=>b.onclick=e=>{e.stopPropagation();const menu=document.querySelector(`[data-menu="${b.dataset.more}"]`),was=menu.classList.contains('open');document.querySelectorAll('.cmenu.open').forEach(x=>x.classList.remove('open'));if(!was)menu.classList.add('open');});
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=e=>{e.stopPropagation();const [m,id]=b.dataset.rm.split('|');
