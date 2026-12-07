@@ -67,7 +67,7 @@ tr:last-child td{border-bottom:0}
 .svc-card{border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:14px;margin-bottom:12px;background:#fff}
 .svc-hd{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}.svc-hd b{font-size:14px}.svc-hd .sp{flex:1}
 .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}.chip.ok{background:#e2f4ea;color:#1a7f4b}.chip.ng{background:#fdeceb;color:#c0392b}
-.svc-gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.svc-gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .sf{display:grid;gap:4px;font-size:11px;color:var(--sub);min-width:0}.sf input{width:100%;box-sizing:border-box}.sf input[type=color]{width:64px;height:38px;padding:2px;border:1px solid #e5e7eb;border-radius:8px;background:#fff}
 .sf select{height:38px;padding:0 10px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#111;min-width:0;flex:1}
 .svc-tp{display:flex;gap:12px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px dashed #e5e7eb}
@@ -579,7 +579,7 @@ async function flush(){
     touch(r,action,w,now);snap[k]=b;jobs.push(store.setReport(m,id,r));
   }));
   Object.keys(snap).forEach(k=>{if(!seen.has(k)){const [m,id]=k.split('__');delete snap[k];jobs.push(store.delReport(m,id));}});
-  const c=JSON.stringify([S.deadlineDay,S.services]);if(c!==cfgSnap){cfgSnap=c;jobs.push(store.setConfig());}
+  const c=JSON.stringify([S.deadlineDay,S.services,S.roster||[]]);if(c!==cfgSnap){cfgSnap=c;jobs.push(store.setConfig());}
   try{await Promise.all(jobs);}catch(e){toast('保存に失敗しました：'+(e.message||e));}
   if(!jobs.length)return; patchEditInfo();
 }
@@ -602,7 +602,7 @@ function patchEditInfo(){
   if(mt)mt.innerHTML=metaHtml(ui.month,svc,r);if(h)h.innerHTML=histHtml(r);paintPend();
 }
 const isTyping=()=>document.activeElement&&['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName);
-const indexSnap=()=>{snap={};Object.keys(S.reports).forEach(m=>Object.keys(S.reports[m]).forEach(id=>{snap[key(m,id)]=bodyJson(S.reports[m][id]);}));cfgSnap=JSON.stringify([S.deadlineDay,S.services]);};
+const indexSnap=()=>{snap={};Object.keys(S.reports).forEach(m=>Object.keys(S.reports[m]).forEach(id=>{snap[key(m,id)]=bodyJson(S.reports[m][id]);}));cfgSnap=JSON.stringify([S.deadlineDay,S.services,S.roster||[]]);};
 
 /* --- データ保存先：デモ（ブラウザ内）／Firestore --- */
 const LocalStore={
@@ -637,7 +637,7 @@ const DemoStore={
 const FireStore={
   async init(){
     const c=await db.collection('config').doc('main').get();
-    if(c.exists){const d=c.data();S.deadlineDay=d.deadlineDay||12;if(d.services&&d.services.length)S.services=d.services;}
+    if(c.exists){const d=c.data();S.deadlineDay=d.deadlineDay||12;if(d.services&&d.services.length)S.services=d.services;S.roster=d.roster||[];}
     try{for(const d of (await db.collection('templates').get()).docs){const u=d.data().img;if(!u)continue;const [sid,from]=d.id.split('__');if(from)(TPLV[sid]??=[]).push({from,url:await blobUrl(u)});else await setBase(sid,u);}}catch(e){}   // 追加したサービスのテンプレート画像
     recalcRole();
     /* 設定（事業部長など）は、ほかの管理者が変えたら、開いたままでもすぐ反映する。古い内容で上書きしてしまうのを防ぐ */
@@ -645,8 +645,8 @@ const FireStore={
     db.collection('config').doc('main').onSnapshot(d=>{
       if(cfgFirst){cfgFirst=false;return;}
       if(!d.exists||d.metadata.hasPendingWrites)return;
-      const v=d.data();S.deadlineDay=v.deadlineDay||12;if(v.services&&v.services.length)S.services=v.services;
-      cfgSnap=JSON.stringify([S.deadlineDay,S.services]);recalcRole();applyRoleUI();
+      const v=d.data();S.deadlineDay=v.deadlineDay||12;if(v.services&&v.services.length)S.services=v.services;S.roster=v.roster||[];
+      cfgSnap=JSON.stringify([S.deadlineDay,S.services,S.roster||[]]);recalcRole();applyRoleUI();
       if(started&&!isTyping()&&['home','settings'].includes(ui.tab))render();
     },()=>{});
     await new Promise((res,rej)=>{let first=true;
@@ -657,7 +657,7 @@ const FireStore={
           const mine=d.report.updatedBy&&d.report.updatedBy.email===me.email;
           if(!first&&!mine&&ui.tab==='edit'&&ui.month===m&&ui.svc===id){toast('他の方がこのレポートを更新しました。開き直すと最新になります');return;}
           S.reports[m]??={};S.reports[m][id]=d.report;snap[k]=bodyJson(d.report);});
-        if(first){first=false;cfgSnap=JSON.stringify([S.deadlineDay,S.services]);res();}else if(!isTyping())render();
+        if(first){first=false;cfgSnap=JSON.stringify([S.deadlineDay,S.services,S.roster||[]]);res();}else if(!isTyping())render();
       },rej);});
     /* 編集権限（追加で承認された人）と、権限の申請 */
     await new Promise(res=>{let f=true;
@@ -690,7 +690,7 @@ const FireStore={
   delReport(m,id){return db.collection('reports').doc(key(m,id)).delete();},
   async setTemplate(id,img){await db.collection('templates').doc(id).set({img,at:new Date().toISOString()});},
   setConfig(){const heads={},em=[];S.services.forEach(s=>{const e=String(s.headEmail||'').trim().toLowerCase();if(e){heads[s.id]=e;em.push(e);}});
-    return db.collection('config').doc('main').set({deadlineDay:S.deadlineDay,services:clone(S.services),heads,headEmails:[...new Set(em)]});}   // heads／headEmails は、Firestoreのルールが事業部長を見分けるのに使う
+    return db.collection('config').doc('main').set({deadlineDay:S.deadlineDay,services:clone(S.services),roster:clone(S.roster||[]),heads,headEmails:[...new Set(em)]});}   // heads／headEmails は、Firestoreのルールが事業部長を見分けるのに使う
 };
 /* 初期データ（過去号）の取り込み：管理者のみ */
 async function importSeed(obj){
@@ -1423,11 +1423,34 @@ function viewAll(){
 
 /* 設定：サービスの追加・色・名前・リリース月・テンプレート画像（管理者のみ） */
 const relYears=cur=>{const y=new Date().getFullYear(),c=+(cur||'0').slice(0,4),a=Math.min(y-1,c||y),b=Math.max(y+3,c);const o=[];for(let i=a;i<=b;i++)o.push(i);return o;};
+/* 設定：各事業の事業部長。名簿（名前・メール）に登録した人を、プルダウンで選ぶと、メールアドレスが自動で入る（グレーで変更不可） */
+function headSettings(pane){
+  const ros=S.roster||(S.roster=[]),cand=new Map();
+  ros.forEach(u=>{const e=String(u.email||'').trim().toLowerCase();if(e)cand.set(e,u.name||e);});
+  S.services.forEach(x=>{const e=String(x.headEmail||'').toLowerCase();if(e&&!cand.has(e))cand.set(e,x.headName||e);});   // 今入っている事業部長も選べる
+  const list=[...cand].map(([email,name])=>({email,name})).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  const html=`<div class="card"><h3>各事業の事業部長 <small>管理者のみ</small></h3><p class="note" style="margin:0 0 12px">選んだ人は、その事業の事業部長として、通知を受け取り、ログの修正もできます。選べる人は、下の「選べる人の名簿」に登録します。</p>
+  ${S.services.map((s,i)=>{const e=String(s.headEmail||'').toLowerCase();
+   return `<div class="svcrow" style="grid-template-columns:150px 1fr 1.4fr"><span style="min-width:0;font-weight:600;font-size:13px"><span class="dot" style="background:${s.color};display:inline-block;margin-right:6px"></span>${esc(s.name)}</span>
+   <select data-hs="${i}" style="height:38px;border:1px solid #e5e7eb;border-radius:8px;padding:0 10px;background:#fff;font:inherit;font-size:13px;min-width:0"><option value="">未設定</option>${list.map(c=>`<option value="${esc(c.email)}"${c.email===e?' selected':''}>${esc(c.name)}</option>`).join('')}</select><input type="text" value="${esc(e)}" disabled placeholder="（選ぶと自動で入ります）" style="background:#f3f4f6;color:#9ca3af;-webkit-text-fill-color:#9ca3af;cursor:not-allowed"></div>`;}).join('')}
+  <h4 style="margin:18px 0 8px;font-size:13px">選べる人の名簿</h4>
+  ${ros.length?ros.map((u,i)=>`<div class="svcrow" style="grid-template-columns:1fr 1.4fr auto"><input type="text" data-rn="${i}" value="${esc(u.name||'')}" placeholder="名前"><input type="text" data-re="${i}" value="${esc(u.email||'')}" placeholder="メールアドレス（@${DOMAIN}）"><button class="dangerlink" data-rd="${i}">削除</button></div>`).join(''):'<p class="note" style="margin:0 0 8px">まだ登録がありません。</p>'}
+  <button class="svc-add" id="addRos" style="padding:8px">＋ 人を追加</button></div>`;
+  pane.querySelector('.card').insertAdjacentHTML('afterend',html);
+  pane.querySelectorAll('[data-hs]').forEach(el=>el.onchange=()=>{const sv=S.services[el.dataset.hs],c=list.find(x=>x.email===el.value);
+    sv.headName=c?c.name:'';sv.headEmail=c?c.email:'';recalcRole();applyRoleUI();save();render();toast('保存しました');});
+  pane.querySelectorAll('[data-rn]').forEach(el=>el.onchange=()=>{ros[el.dataset.rn].name=el.value.trim();S.services.forEach(x=>{if(String(x.headEmail||'').toLowerCase()===String(ros[el.dataset.rn].email||'').toLowerCase())x.headName=ros[el.dataset.rn].name;});save();render();toast('保存しました');});
+  pane.querySelectorAll('[data-re]').forEach(el=>el.onchange=()=>{const v=el.value.trim().toLowerCase();
+    if(v&&!v.endsWith('@'+DOMAIN)){toast(`@${DOMAIN} のメールアドレスを入れてください`);el.value=ros[el.dataset.re].email||'';return;}
+    ros[el.dataset.re].email=v;save();render();toast('保存しました');});
+  pane.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{const u=ros[b.dataset.rd];if(S.services.some(x=>u.email&&String(x.headEmail||'').toLowerCase()===u.email.toLowerCase())&&!confirm('この人は、いま事業部長に設定されています。名簿から消しても、事業部長のままです。消しますか？'))return;ros.splice(+b.dataset.rd,1);save();render();});
+  $('#addRos').onclick=()=>{ros.push({name:'',email:''});save();render();};
+}
 function svcSettings(pane){
-  const html=`<div class="card"><h3>サービスと事業部長 <small>管理者のみ</small></h3><p class="note" style="margin:0 0 14px">事業部長に入れた人は、その事業の事業部長として、通知を受け取り、ログの修正もできます。新しいサービスは、下の「サービスを追加」で作り、事業部長・色を入れて、テンプレート画像（今の5枚と同じ縦長 2380×3368 で、ヘッダーを含む背景）をアップロードすると使えます。</p>
+  const html=`<div class="card"><h3>サービス・テンプレート <small>管理者のみ</small></h3><p class="note" style="margin:0 0 14px">新しいサービスは、下の「サービスを追加」で作り、名前・色を入れて、テンプレート画像（今の5枚と同じ縦長 2380×3368 で、ヘッダーを含む背景）をアップロードすると使えます。リリース月を入れると、それより前の月のグラフは入力不要になります。</p>
   ${S.services.map((s,i)=>`<div class="svc-card"><div class="svc-hd"><span class="dot" style="background:${s.color};display:inline-block"></span><b>${esc(s.name)}</b><span class="chip ${BASE2[s.id]?'ok':'ng'}">${BASE2[s.id]?'テンプレート設定済み':'テンプレート未設定'}</span><span class="sp"></span><button class="dangerlink" data-d="${i}">削除</button></div>
-   <div class="svc-gr"><label class="sf"><span>サービス名</span><input type="text" data-nm="${i}" value="${esc(s.name)}"></label><label class="sf"><span>事業部長の名前</span><input type="text" data-hn="${i}" value="${esc(s.headName||'')}" placeholder="名前"></label><label class="sf"><span>事業部長のメールアドレス</span><input type="text" data-he="${i}" value="${esc(s.headEmail||'')}" placeholder="@${DOMAIN}"></label><label class="sf"><span>ブランドカラー</span><input type="color" data-c="${i}" value="${s.color}"></label><div class="sf"><span>リリース月</span><div style="display:flex;gap:6px"><select data-ry="${i}"><option value="">以前から</option>${relYears(s.release).map(y=>`<option value="${y}"${(s.release||'').slice(0,4)==y?' selected':''}>${y}年</option>`).join('')}</select><select data-rm="${i}"${s.release?'':' disabled'}>${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}"${+(s.release||'-0').slice(5)===n?' selected':''}>${n}月</option>`).join('')}</select></div></div></div>
-   <div class="svc-tp"><div class="svc-th" style="${baseUrl(s)?`background-image:url(${baseUrl(s)})`:''}">${BASE2[s.id]?'':'未設定'}</div><div style="display:grid;gap:6px"><label class="btn sm" style="cursor:pointer;width:max-content">${BASE2[s.id]?'画像を差し替える':'画像をアップロード'}<input type="file" data-tp="${i}" accept="image/png,image/webp,image/jpeg" hidden></label><span class="note" style="margin:0">${(TPLV[s.id]||[]).length?'画像の切り替え：'+(TPLV[s.id]||[]).slice().sort((a,b)=>a.from<b.from?-1:1).map(v=>mLabel(v.from)+'から').join('、')+'（それより前は元の画像）':'差し替えるときは、何月号から使うかを選びます。'}</span></div></div></div>`).join('')}
+   <div class="svc-gr" style="align-items:end"><label class="sf"><span>サービス名</span><input type="text" data-nm="${i}" value="${esc(s.name)}"></label><label class="sf"><span>ブランドカラー</span><input type="color" data-c="${i}" value="${s.color}"></label><div class="sf"><span>リリース月</span><div style="display:flex;gap:6px"><select data-ry="${i}"><option value="">以前から</option>${relYears(s.release).map(y=>`<option value="${y}"${(s.release||'').slice(0,4)==y?' selected':''}>${y}年</option>`).join('')}</select><select data-rm="${i}"${s.release?'':' disabled'}>${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}"${+(s.release||'-0').slice(5)===n?' selected':''}>${n}月</option>`).join('')}</select></div></div><label class="btn" style="cursor:pointer;height:38px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box">${BASE2[s.id]?'画像を差し替える':'画像をアップロード'}<input type="file" data-tp="${i}" accept="image/png,image/webp,image/jpeg" hidden></label></div>
+   ${(TPLV[s.id]||[]).length?`<p class="note" style="margin:8px 0 0">画像の切り替え：${(TPLV[s.id]||[]).slice().sort((a,b)=>a.from<b.from?-1:1).map(v=>mLabel(v.from)+'から').join('、')}（それより前の号は元の画像）</p>`:''}</div>`).join('')}
   <button class="svc-add" id="addSvc">＋ サービスを追加</button></div>`;
   pane.querySelector('h2').insertAdjacentHTML('afterend',html);
   const q=(sel,fn)=>pane.querySelectorAll(sel).forEach(fn);
@@ -1451,7 +1474,7 @@ function viewSettings(){
    <h2>設定　<small style="font-size:13px;color:var(--sub);font-weight:600">事業部長・編集権限</small></h2>
    <div class="card"><h3>権限の申請 <small>${reqs.length}件</small></h3>${reqs.length?reqs.map(x=>`<div class="reqrow"><div><b>${esc(x.name)}</b><br><span class="note">${esc(x.email)}　${fmt(x.at)}</span></div><span class="spacer"></span><button class="btn sm ok" data-ap="${esc(x.email)}">承認</button><button class="btn sm" data-rj="${esc(x.email)}">却下</button></div>`).join(''):'<p class="note" style="margin:0">申請はありません。</p>'}</div>
    <div class="card"><h3>追加で承認した編集者 <small>${access.editors.length}名</small></h3>${access.editors.length?access.editors.map(e=>`<div class="reqrow"><span>${esc(e)}</span><span class="spacer"></span><button class="btn sm" data-rv="${esc(e)}">権限を外す</button></div>`).join(''):'<p class="note" style="margin:0">追加で承認した人はいません。</p>'}<p class="note" style="margin:10px 0 0">最初から編集権限のあるメンバー（設定ファイルで固定）と管理者は、ここには表示されません。</p></div>`);
-  if(adminUI())svcSettings(pane);
+  if(adminUI()){svcSettings(pane);headSettings(pane);}
   $('#setHome').onclick=()=>{ui.tab='home';render();};
   document.querySelectorAll('[data-hn]').forEach(el=>el.onchange=()=>{S.services[el.dataset.hn].headName=el.value.trim();save();toast('保存しました');});
   document.querySelectorAll('[data-he]').forEach(el=>el.onchange=()=>{const v=el.value.trim().toLowerCase();
