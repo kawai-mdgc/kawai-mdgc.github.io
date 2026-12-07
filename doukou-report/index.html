@@ -1400,6 +1400,24 @@ function viewAll(){
   $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{S=JSON.parse(t);save();init();toast('読み込みました');}catch(x){toast('読込に失敗しました');}});};
 }
 
+/* 設定：サービスの追加・色・名前・リリース月・テンプレート画像（管理者のみ） */
+function svcSettings(pane){
+  const html=`<div class="card"><h3>サービス・テンプレート <small>管理者のみ</small></h3><p class="note" style="margin:0 0 12px">新しいサービスは、「サービスを追加」→ 名前・色を入れる → テンプレート画像をアップロード、の順で使えるようになります。画像は今の5枚と同じ縦長（2380×3368）で、ヘッダーを含む背景です。リリース月を入れると、それより前の月のグラフは入力不要になります。</p>
+  ${S.services.map((s,i)=>`<div class="svcrow" style="margin-bottom:2px"><input type="color" data-c="${i}" value="${s.color}"><input type="text" data-nm="${i}" value="${esc(s.name)}"><input type="text" data-o="${i}" value="${esc(s.owner)}"><button class="btn sm" data-d="${i}">削除</button></div>
+  <div class="note" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 14px 42px"><label style="display:flex;gap:6px;align-items:center">リリース月 <input type="month" data-rel="${i}" value="${esc(s.release||'')}" style="width:150px"></label><span>テンプレート：${BASE2[s.id]?'<b style="color:var(--ok)">設定済み</b>':'<b style="color:var(--ng)">未設定</b>（画像を入れるとレポートを作れます）'}</span><label class="btn sm" style="cursor:pointer">${BASE2[s.id]?'画像を差し替える':'画像をアップロード'}<input type="file" data-tp="${i}" accept="image/png,image/webp,image/jpeg" hidden></label></div>`).join('')}
+  <button class="btn sm" id="addSvc">＋ サービスを追加</button></div>`;
+  pane.querySelectorAll('.card')[0].insertAdjacentHTML('afterend',html);
+  const q=(sel,fn)=>pane.querySelectorAll(sel).forEach(fn);
+  q('[data-c]',el=>el.onchange=()=>{S.services[el.dataset.c].color=el.value;save();toast('保存しました');});
+  q('[data-nm]',el=>el.onchange=()=>{S.services[el.dataset.nm].name=el.value;save();toast('保存しました');});
+  q('[data-o]',el=>el.onchange=()=>{S.services[el.dataset.o].owner=el.value;save();toast('保存しました');});
+  q('[data-rel]',el=>el.onchange=()=>{const v=el.value;if(v&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(v)){toast('年と月を選んでください');return;}S.services[el.dataset.rel].release=v||'';save();render();toast(v?'リリース月を保存しました':'リリース月を解除しました');});
+  q('[data-tp]',el=>el.onchange=async()=>{const f=el.files[0];if(!f)return;const sv=S.services[el.dataset.tp];
+    try{toast('画像を変換しています…');const url=await packTemplate(f);await store.setTemplate(sv.id,url);await setBase(sv.id,url);sv.tpl=true;save();render();toast('テンプレートを保存しました');}
+    catch(x){toast(x.message||'保存できませんでした');el.value='';}});
+  q('[data-d]',b=>b.onclick=()=>{if(S.services.length<2)return;if(confirm(`「${S.services[b.dataset.d].name}」を削除しますか？（作成済みのレポートは残りますが、一覧には出なくなります）`)){S.services.splice(+b.dataset.d,1);save();render();}});
+  $('#addSvc').onclick=()=>{S.services.push({id:'s'+Date.now(),name:'新サービス',color:'#6b4bd6',owner:'担当者'});save();render();toast('追加しました。名前・色を入れて、テンプレート画像をアップロードしてください');};
+}
 function viewSettings(){
   $('#main').innerHTML='<div class="pane"></div>';   // 設定は「編集権限」だけ
   const pane=document.querySelector('.pane');
@@ -1410,6 +1428,7 @@ function viewSettings(){
      ${S.services.map((s,i)=>`<div class="svcrow" style="grid-template-columns:150px 1fr 1.4fr"><span style="min-width:0;font-weight:600;font-size:13px"><span class="dot" style="background:${s.color};display:inline-block;margin-right:6px"></span>${esc(s.name)}</span><input type="text" data-hn="${i}" value="${esc(s.headName||'')}" placeholder="名前"><input type="text" data-he="${i}" value="${esc(s.headEmail||'')}" placeholder="メールアドレス（@${DOMAIN}）"></div>`).join('')}</div>
    <div class="card"><h3>権限の申請 <small>${reqs.length}件</small></h3>${reqs.length?reqs.map(x=>`<div class="reqrow"><div><b>${esc(x.name)}</b><br><span class="note">${esc(x.email)}　${fmt(x.at)}</span></div><span class="spacer"></span><button class="btn sm ok" data-ap="${esc(x.email)}">承認</button><button class="btn sm" data-rj="${esc(x.email)}">却下</button></div>`).join(''):'<p class="note" style="margin:0">申請はありません。</p>'}</div>
    <div class="card"><h3>追加で承認した編集者 <small>${access.editors.length}名</small></h3>${access.editors.length?access.editors.map(e=>`<div class="reqrow"><span>${esc(e)}</span><span class="spacer"></span><button class="btn sm" data-rv="${esc(e)}">権限を外す</button></div>`).join(''):'<p class="note" style="margin:0">追加で承認した人はいません。</p>'}<p class="note" style="margin:10px 0 0">最初から編集権限のあるメンバー（設定ファイルで固定）と管理者は、ここには表示されません。</p></div>`);
+  if(adminUI())svcSettings(pane);
   $('#setHome').onclick=()=>{ui.tab='home';render();};
   document.querySelectorAll('[data-hn]').forEach(el=>el.onchange=()=>{S.services[el.dataset.hn].headName=el.value.trim();save();toast('保存しました');});
   document.querySelectorAll('[data-he]').forEach(el=>el.onchange=()=>{const v=el.value.trim().toLowerCase();
