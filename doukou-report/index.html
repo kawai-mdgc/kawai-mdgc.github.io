@@ -315,7 +315,18 @@ const BASE2={osouji:'assets/base-osouji-v2-4k.png?v=2',fuyouhin:'assets/base-fuy
 const CHEKI2='assets/cheki-cs-hd.webp';
 /* 管理者がアップロードしたテンプレート画像（Firestoreに圧縮して保存）。blob URLにして、既存の画像と同じように使う */
 const TPL_RATIO=2380/3368;
-async function setBase(id,dataUrl){const b=await (await fetch(dataUrl)).blob();BASE2[id]=URL.createObjectURL(b);}
+const blobUrl=async u=>URL.createObjectURL(await (await fetch(u)).blob());
+async function setBase(id,dataUrl){BASE2[id]=await blobUrl(dataUrl);}
+/* 画像を差し替えるときは「何月号から」を決める。それより前の号は、今までの画像のまま（過去のレポートが変わらないように） */
+const TPLV={};   // サービスID → [{from:'2027-04', url}]（適用開始月ごとの画像）
+const baseUrl=(svc,m)=>{const id=baseOf(svc.id),l=(TPLV[id]||[]).filter(v=>!m||v.from<=m).sort((a,b)=>a.from<b.from?-1:1);return l.length?l[l.length-1].url:BASE2[id];};
+function askFrom(name){return new Promise(res=>{
+  const cur=curIssue(),y0=+cur.slice(0,4),d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9;padding:20px';
+  d.innerHTML=`<div class="card" style="width:min(420px,94vw);margin:0"><h3>何月号から新しい画像にしますか？</h3><p class="note" style="margin:0 0 12px">「${esc(name)}」のレポートで、選んだ号から新しい画像を使います。それより前の号は、今までの画像のままです。</p><div style="display:flex;gap:6px;margin-bottom:14px"><select id="afy" style="height:38px;flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:0 10px">${[y0-1,y0,y0+1,y0+2].map(y=>`<option value="${y}"${y===y0?' selected':''}>${y}年</option>`).join('')}</select><select id="afm" style="height:38px;flex:1;border:1px solid #e5e7eb;border-radius:8px;padding:0 10px">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}"${n===+cur.slice(5)?' selected':''}>${n}月号</option>`).join('')}</select></div><div class="bar"><span class="spacer"></span><button class="btn" id="afc">キャンセル</button><button class="btn pri" id="afo">この号から使う</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#afc').onclick=()=>{d.remove();res(null);};
+  d.querySelector('#afo').onclick=()=>{const v=d.querySelector('#afy').value+'-'+String(d.querySelector('#afm').value).padStart(2,'0');d.remove();res(v);};
+});}
 async function packTemplate(file){   // 縦横比を確認し、高画質のまま1MB未満に圧縮した dataURL を返す
   const img=await new Promise((res,rej)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{URL.revokeObjectURL(u);res(i);};i.onerror=()=>rej(new Error('画像を読み込めませんでした'));i.src=u;});
   if(Math.abs(img.width/img.height/TPL_RATIO-1)>0.02)throw new Error('縦横比が違います（今の5枚と同じ 2380×3368 の縦長で作ってください）');
@@ -627,7 +638,7 @@ const FireStore={
   async init(){
     const c=await db.collection('config').doc('main').get();
     if(c.exists){const d=c.data();S.deadlineDay=d.deadlineDay||12;if(d.services&&d.services.length)S.services=d.services;}
-    try{(await db.collection('templates').get()).forEach(d=>{const u=d.data().img;if(u)BASE2[d.id]=u;});for(const k of Object.keys(BASE2))if(String(BASE2[k]).startsWith('data:'))await setBase(k,BASE2[k]);}catch(e){}   // 追加したサービスのテンプレート画像
+    try{for(const d of (await db.collection('templates').get()).docs){const u=d.data().img;if(!u)continue;const [sid,from]=d.id.split('__');if(from)(TPLV[sid]??=[]).push({from,url:await blobUrl(u)});else await setBase(sid,u);}}catch(e){}   // 追加したサービスのテンプレート画像
     recalcRole();
     /* 設定（事業部長など）は、ほかの管理者が変えたら、開いたままでもすぐ反映する。古い内容で上書きしてしまうのを防ぐ */
     let cfgFirst=true;
@@ -891,7 +902,7 @@ function pageV2Raw(svc,r,m,L){
   const grp=(a,sq,emp,st)=>{const n=a.length;if(!n)return `<p class="tx">${ph('',emp)}</p>`;
     return `<div class="g${n}${st&&n>=2?'s':''}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq||n<2?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
   const msg=t=>t?esc(t):ph('','入力してください');   // 書き出しの1文も、ほかの文と同じ太さ
-  const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
+  const bg=baseUrl(svc,m)?`background-image:url(${baseUrl(svc,m)});`:'';
   return `<div class="page v2" style="${bg}--advbg:${advOf(svc)[0]};--advtx:${advOf(svc)[1]};--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
@@ -938,7 +949,7 @@ async function ensurePdfLibs(){
 async function makeReportPdf(svc,r,m){
   await ensurePdfLibs();
   const loadImg=u=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=u;});
-  const bgUrl=V2(r)?BASE2[baseOf(svc.id)]:null;
+  const bgUrl=V2(r)?baseUrl(svc,m):null;
   const bgImg=bgUrl?await loadImg(bgUrl):null;
   for(const u of (V2(r)?[CHEKI2]:[svc.base]))if(u)await loadImg(u);
   if(document.fonts&&document.fonts.ready)await document.fonts.ready;
@@ -1416,7 +1427,7 @@ function svcSettings(pane){
   const html=`<div class="card"><h3>サービスと事業部長 <small>管理者のみ</small></h3><p class="note" style="margin:0 0 14px">事業部長に入れた人は、その事業の事業部長として、通知を受け取り、ログの修正もできます。新しいサービスは、下の「サービスを追加」で作り、事業部長・色を入れて、テンプレート画像（今の5枚と同じ縦長 2380×3368 で、ヘッダーを含む背景）をアップロードすると使えます。</p>
   ${S.services.map((s,i)=>`<div class="svc-card"><div class="svc-hd"><span class="dot" style="background:${s.color};display:inline-block"></span><b>${esc(s.name)}</b><span class="chip ${BASE2[s.id]?'ok':'ng'}">${BASE2[s.id]?'テンプレート設定済み':'テンプレート未設定'}</span><span class="sp"></span><button class="dangerlink" data-d="${i}">削除</button></div>
    <div class="svc-gr"><label class="sf"><span>サービス名</span><input type="text" data-nm="${i}" value="${esc(s.name)}"></label><label class="sf"><span>事業部長の名前</span><input type="text" data-hn="${i}" value="${esc(s.headName||'')}" placeholder="名前"></label><label class="sf"><span>事業部長のメールアドレス</span><input type="text" data-he="${i}" value="${esc(s.headEmail||'')}" placeholder="@${DOMAIN}"></label><label class="sf"><span>ブランドカラー</span><input type="color" data-c="${i}" value="${s.color}"></label><div class="sf"><span>リリース月</span><div style="display:flex;gap:6px"><select data-ry="${i}"><option value="">以前から</option>${relYears(s.release).map(y=>`<option value="${y}"${(s.release||'').slice(0,4)==y?' selected':''}>${y}年</option>`).join('')}</select><select data-rm="${i}"${s.release?'':' disabled'}>${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}"${+(s.release||'-0').slice(5)===n?' selected':''}>${n}月</option>`).join('')}</select></div></div></div>
-   <div class="svc-tp"><div class="svc-th" style="${BASE2[s.id]?`background-image:url(${BASE2[s.id]})`:''}">${BASE2[s.id]?'':'未設定'}</div><div style="display:grid;gap:6px"><label class="btn sm" style="cursor:pointer;width:max-content">${BASE2[s.id]?'画像を差し替える':'画像をアップロード'}<input type="file" data-tp="${i}" accept="image/png,image/webp,image/jpeg" hidden></label><span class="note" style="margin:0">リリース月を入れると、それより前の月のグラフは入力不要になります。</span></div></div></div>`).join('')}
+   <div class="svc-tp"><div class="svc-th" style="${baseUrl(s)?`background-image:url(${baseUrl(s)})`:''}">${BASE2[s.id]?'':'未設定'}</div><div style="display:grid;gap:6px"><label class="btn sm" style="cursor:pointer;width:max-content">${BASE2[s.id]?'画像を差し替える':'画像をアップロード'}<input type="file" data-tp="${i}" accept="image/png,image/webp,image/jpeg" hidden></label><span class="note" style="margin:0">${(TPLV[s.id]||[]).length?'画像の切り替え：'+(TPLV[s.id]||[]).slice().sort((a,b)=>a.from<b.from?-1:1).map(v=>mLabel(v.from)+'から').join('、')+'（それより前は元の画像）':'差し替えるときは、何月号から使うかを選びます。'}</span></div></div></div>`).join('')}
   <button class="svc-add" id="addSvc">＋ サービスを追加</button></div>`;
   pane.querySelector('h2').insertAdjacentHTML('afterend',html);
   const q=(sel,fn)=>pane.querySelectorAll(sel).forEach(fn);
@@ -1425,7 +1436,9 @@ function svcSettings(pane){
   const setRel=i=>{const y=pane.querySelector(`[data-ry="${i}"]`).value,mo=pane.querySelector(`[data-rm="${i}"]`).value;S.services[i].release=y?y+'-'+String(mo).padStart(2,'0'):'';save();render();toast(y?'リリース月を保存しました':'リリース月を解除しました（以前からのサービス）');};
   q('[data-ry]',el=>el.onchange=()=>setRel(el.dataset.ry));q('[data-rm]',el=>el.onchange=()=>setRel(el.dataset.rm));
   q('[data-tp]',el=>el.onchange=async()=>{const f=el.files[0];if(!f)return;const sv=S.services[el.dataset.tp];
-    try{toast('画像を変換しています…');const url=await packTemplate(f);await store.setTemplate(sv.id,url);await setBase(sv.id,url);sv.tpl=true;save();render();toast('テンプレートを保存しました');}
+    try{toast('画像を変換しています…');const url=await packTemplate(f);
+      if(BASE2[sv.id]){const from=await askFrom(sv.name);if(!from){el.value='';return;}await store.setTemplate(sv.id+'__'+from,url);const l=TPLV[sv.id]=(TPLV[sv.id]||[]).filter(v=>v.from!==from);l.push({from,url:await blobUrl(url)});save();render();toast(mLabel(from)+'から新しい画像にしました。それより前の号は変わりません');}
+      else{await store.setTemplate(sv.id,url);await setBase(sv.id,url);sv.tpl=true;save();render();toast('テンプレートを保存しました');}}
     catch(x){toast(x.message||'保存できませんでした');el.value='';}});
   q('[data-d]',b=>b.onclick=()=>{if(S.services.length<2)return;if(confirm(`「${S.services[b.dataset.d].name}」を削除しますか？（作成済みのレポートは残りますが、一覧には出なくなります）`)){S.services.splice(+b.dataset.d,1);save();render();}});
   $('#addSvc').onclick=()=>{S.services.push({id:'s'+Date.now(),name:'新サービス',color:'#6b4bd6',owner:'担当者'});save();render();toast('追加しました。名前・色を入れて、テンプレート画像をアップロードしてください');};
