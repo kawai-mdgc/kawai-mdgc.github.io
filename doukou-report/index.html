@@ -884,7 +884,7 @@ function markV2(r){
   const flag=k=>{document.querySelectorAll(`#fields [data-k="${k}"]`).forEach(e=>{e.classList.add('bad');const cd=e.closest('.card');if(cd)cd.classList.add('badcard');});};
   red.forEach(x=>flag(x.k));
   if(window._tried===ui.month+'|'+ui.svc){   // 提出を試したあとは、足りない項目・数字になっていない項目も赤くする
-    (r.chart||[]).forEach((v,i)=>{if(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)flag('chart.'+i);});
+    (r.chart||[]).forEach((v,i)=>{if(slotPre(ui.month,ui.svc,i))return;if(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)flag('chart.'+i);});   // リリース前の月は、赤くしない
     ['count','ad','advice','message'].forEach(k=>{if(!String(r[k]||'').trim())flag(k);});
     [['updates','updates.0'],['plans','plans.0']].forEach(([k,p])=>{if(!r[k].some(x=>x.title.trim()&&x.body.trim())){flag(p+'.title');flag(p+'.body');}
       r[k].forEach((x,i)=>{if(!!x.title.trim()!==!!x.body.trim()){flag(k+'.'+i+(x.title.trim()?'.body':'.title'));}});});
@@ -1189,7 +1189,7 @@ async function storeToDrive(svc,r,m){
     const pdf=await makeReportPdf(svc,r,m);
     const b64=pdf.output('datauristring').split(',')[1];
     const idToken=await auth.currentUser.getIdToken(true);
-    const resp=await fetch(CFG.gasUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'submit',idToken,service:baseOf(svc.id),variant:V2(r)?'':'old',month:m,pdfBase64:b64})});
+    const resp=await fetch(CFG.gasUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'submit',idToken,service:baseOf(svc.id),serviceName:svc.name,variant:V2(r)?'':'old',month:m,pdfBase64:b64})});
     return await resp.json();
   }catch(e){console.error(e);return {ok:false,error:'通信または書き出しに失敗しました（'+(e.message||e)+'）'};}
   finally{hideBusy();}
