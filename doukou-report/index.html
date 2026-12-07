@@ -354,7 +354,9 @@ const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
 /* アップデート本文は、項目が少ないほど長く書ける（3項目なら100字程度／予定は65字程度） */
 function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){const t=V2T[n-1];return {s:t.b,h:Infinity,soft:true};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
+let NC=false;   // いま開いているレポートが、グラフなし（コメントだけ）か
 function limitForKey(r,k){
+  if(k==='count'&&NC&&V2(r))return {s:270,h:Infinity,soft:true};   // グラフがない分、コメントは長く書ける（目安270字）
   const m=k.match(/^(updates|plans)\.\d+\.(title|body)$/);
   if(m)return m[2]==='title'?(V2(r)?{s:V2T[itemsOf(r,m[1])-1].t,h:Infinity,soft:true}:m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
   return V2(r)&&LIM2[k]?LIM2[k]:LIM[k];
@@ -1298,7 +1300,7 @@ async function discardPending(m,svc){
   updateBell();renderKeep();toast('修正を取り消しました');
 }
 function viewEdit(){
-  const m=ui.month,svc=svcById(ui.svc)||S.services[0];ui.svc=svc.id;
+  const m=ui.month,svc=svcById(ui.svc)||S.services[0];ui.svc=svc.id;NC=noChart(m,svc.id);
   const base=getReport(m,svc.id),st=effStatus(m,svc.id);
   const lv=editLevel(m,svc.id),locked=lv!=='yes';
   const vp=viaPending(m,svc.id);   // ログの提出済みレポートの修正：仮保存の内容を編集する
