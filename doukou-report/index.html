@@ -347,6 +347,7 @@ const advOf=svc=>V2_ADV[baseOf(svc.id)]||[svc.color,'#ffffff'];   // 追加し�
 const addM=(m,n)=>{const [y,mo]=m.split('-').map(Number),t=y*12+mo-1+n;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0');};
 const relOf=id=>{const s=S.services.find(x=>x.id===baseOf(id));return (s&&s.release)||'';};
 const chartEnd=m=>m>='2027-01'?addM(m,-2):addM(m,-1);   // グラフの右端の月：2027年1月号からは、発行日（12日）の時点で終わっている月（2か月前）まで。それ以前の号は、これまで通り前月まで
+const noChart=(m,id)=>!!(m&&id&&relOf(id))&&[0,1,2,3,4,5].every(i=>slotPre(m,id,i));   // 6か月ぜんぶがリリース前なら、グラフは出さない
 const slotPre=(m,id,i)=>{const rel=relOf(id);return !!(rel&&m&&id)&&addM(chartEnd(m),i-5)<rel;};   // グラフのi番目（0〜5）が、リリース前の月か
 const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:[])]);
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
@@ -795,7 +796,7 @@ function validate(r,m,id){
   r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
   over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
   if(V2(r)){if(v2Overflow(r)){const nm=v2Culprits(r).map(x=>v2Name(x.k));e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。'+(nm.length?nm.join('、')+'を減らしてください':'文字数や改行を減らしてください'));}}
-  if(V2(r)){const c=r.chart||[];if(c.length<6||c.some((v,i)=>!slotPre(m,id,i)&&(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)))e.push('直近6か月の依頼件数を、すべて数字で入力してください'+(relOf(id)?'（リリース前の月は不要です）':''));}
+  if(V2(r)&&!noChart(m,id)){const c=r.chart||[];if(c.length<6||c.some((v,i)=>!slotPre(m,id,i)&&(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)))e.push('直近6か月の依頼件数を、すべて数字で入力してください'+(relOf(id)?'（リリース前の月は不要です）':''));}
   return e;
 }
 function effStatus(m,id){const r=(S.reports[m]||{})[id];if(!r)return 'empty';
@@ -821,6 +822,7 @@ const effLayout=(svc,r,m)=>r.layout==='auto'||!LAY_NAME[r.layout]&&r.layout!=='s
 
 /* ページ描画（レイアウトはすべて自動。デザイナーの微調整相当の処理） */
 function chartV2(r,m,col,sid){
+  if(noChart(m,sid))return '';
   const raw=(r.chart||[]),n=6,mo=Number(chartEnd(m).split('-')[1]);
   const v=raw.map((x,i)=>slotPre(m,sid,i)||String(x).trim()===''||isNaN(Number(x))||Number(x)<0?NaN:Number(x)),have=v.filter(x=>!isNaN(x));
   const W=300,H=100,L=26,Rr=20,T=14,B=18,lab=i=>((mo-1-(n-1-i))%12+12)%12+1;
@@ -1317,8 +1319,8 @@ function viewEdit(){
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const cmo=Number(chartEnd(m).split('-')[1]);
   const anyCarry=carry.some(v=>v!==null);
-  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>{const cl=i<5&&carry[i]!==null,pre=slotPre(m,svc.id,i);return `<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" placeholder="${pre?'－':''}" value="${esc((r.chart||[])[i])}"${cl||pre?` disabled title="${pre?'リリース前の月です（入力不要）':'先月のレポートから引き継いだ数字です'}" style="background:#f3f4f6;color:#9ca3af;cursor:not-allowed"`:''}></label>`;}).join('')}</div>${anyCarry?'<p class="note" style="margin:8px 0 0">グレーの数字は、先月のレポートから引き継いだものです（ここでは変更できません）。直すときは、「ログ」で先月のレポートを修正してください。今月の分（右端）だけ入力します。</p>':''}</div>`;
-  const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
+  const chartIn=noChart(m,svc.id)?'<p class="note" style="margin:0 0 10px">リリース前のため、この号はグラフを出しません。コメントだけ入力してください。</p>':`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>{const cl=i<5&&carry[i]!==null,pre=slotPre(m,svc.id,i);return `<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" placeholder="${pre?'－':''}" value="${esc((r.chart||[])[i])}"${cl||pre?` disabled title="${pre?'リリース前の月です（入力不要）':'先月のレポートから引き継いだ数字です'}" style="background:#f3f4f6;color:#9ca3af;cursor:not-allowed"`:''}></label>`;}).join('')}</div>${anyCarry?'<p class="note" style="margin:8px 0 0">グレーの数字は、先月のレポートから引き継いだものです（ここでは変更できません）。直すときは、「ログ」で先月のレポートを修正してください。今月の分（右端）だけ入力します。</p>':''}</div>`;
+  const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>${noChart(m,svc.id)?'コメントのみ':'グラフ＋コメント'}</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
       <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}${lay('row')}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
       <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ','message',limitForKey(r,'message'),7)}</div>
