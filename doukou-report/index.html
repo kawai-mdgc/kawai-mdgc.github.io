@@ -354,9 +354,9 @@ const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
 /* アップデート本文は、項目が少ないほど長く書ける（3項目なら100字程度／予定は65字程度） */
 function limBody(r,kind){const n=itemsOf(r,kind);if(V2(r)){const t=V2T[n-1];return {s:t.b,h:Infinity,soft:true};}const sft=Math.round((kind==='updates'?300:195)/n);return {s:sft,h:Math.round(sft*OVER_RATE)};}
-let NC=false;   // いま開いているレポートが、グラフなし（コメントだけ）か
+let V2CTX={svc:{id:'fuyouhin',color:'#ffd400'},m:'2027-01'};   // ページに収まるかを測るときの、サービスと号（グラフの有無で、収まり方が変わるため）
 function limitForKey(r,k){
-  if(k==='count'&&NC&&V2(r))return {s:270,h:Infinity,soft:true};   // グラフがない分、コメントは長く書ける（目安270字）
+  if(k==='count'&&V2(r)&&noChart(V2CTX.m,V2CTX.svc.id))return {s:270,h:Infinity,soft:true};   // グラフがない分、コメントは長く書ける（目安270字）
   const m=k.match(/^(updates|plans)\.\d+\.(title|body)$/);
   if(m)return m[2]==='title'?(V2(r)?{s:V2T[itemsOf(r,m[1])-1].t,h:Infinity,soft:true}:m[1]==='updates'?LIM.updTitle:LIM.planTitle):limBody(r,m[1]);
   return V2(r)&&LIM2[k]?LIM2[k]:LIM[k];
@@ -797,7 +797,7 @@ function validate(r,m,id){
   r.updates.forEach((x,i)=>{over(x.title,limitForKey(r,'updates.0.title'),`アップデート${i+1}の見出し`);over(x.body,limBody(r,'updates'),`アップデート${i+1}の本文`);});
   r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
   over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
-  if(V2(r)){if(v2Overflow(r)){const nm=v2Culprits(r).map(x=>v2Name(x.k));e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。'+(nm.length?nm.join('、')+'を減らしてください':'文字数や改行を減らしてください'));}}
+  if(V2(r)){const o0=V2CTX,sv0=id&&svcById(id);if(sv0&&m)V2CTX={svc:sv0,m};try{if(v2Overflow(r)){const nm=v2Culprits(r).map(x=>v2Name(x.k));e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。'+(nm.length?nm.join('、')+'を減らしてください':'文字数や改行を減らしてください'));}}finally{V2CTX=o0;}}
   if(V2(r)&&!noChart(m,id)){const c=r.chart||[];if(c.length<6||c.some((v,i)=>!slotPre(m,id,i)&&(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)))e.push('直近6か月の依頼件数を、すべて数字で入力してください'+(relOf(id)?'（リリース前の月は不要です）':''));}
   return e;
 }
@@ -859,7 +859,7 @@ function v2Resolve(r){
 /* セクションの間（実測）。18px以上なら収まっている */
 function v2Gap(r,L){
   const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:595px;visibility:hidden';
-  document.body.appendChild(box);box.innerHTML=pageV2Raw({id:'fuyouhin',color:'#ffd400'},r,'2027-01',L||v2Resolve(r));
+  document.body.appendChild(box);box.innerHTML=pageV2Raw(V2CTX.svc,r,V2CTX.m,L||v2Resolve(r));
   const bd=box.querySelector('.bd'),cs=getComputedStyle(bd),k=[...bd.children],free=bd.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-k.reduce((x,e)=>x+e.offsetHeight,0);
   box.remove();v2Gap.last={free,k:k.length};return free/(k.length-1);
 }
@@ -873,7 +873,9 @@ function v2Culprits(r){
   if(!V2(r)||!v2Overflow(r,v2Compact(r)))return [];
   const keys=[];['updates','plans'].forEach(k=>{const n=itemsOf(r,k);for(let i=0;i<n;i++){keys.push(k+'.'+i+'.title');keys.push(k+'.'+i+'.body');}});
   keys.push('count','ad','advice','message');
-  const rows=keys.map(k=>{const n=len(String(k.split('.').reduce((o,x)=>o[x],r)||'')),l=limitForKey(r,k);return {k,n,s:l.s,ratio:n/l.s};}).filter(x=>x.n>x.s).sort((a,b)=>b.ratio-a.ratio);
+  const all=keys.map(k=>{const n=len(String(k.split('.').reduce((o,x)=>o[x],r)||'')),l=limitForKey(r,k);const t=String(k.split('.').reduce((o,x)=>o[x],r)||'');return {k,n,s:l.s,ratio:(n+25*(t.split('\n').length-1))/l.s};}).filter(x=>x.n>0).sort((a,b)=>b.ratio-a.ratio);
+  const rows=all.filter(x=>x.n>x.s);
+  if(!rows.length)return all.slice(0,2);   // どの項目も目安以内なのに収まらないときは、目安に対して字数の多い項目を2つ出す
   const red=rows.filter(x=>x.ratio>=1.15);return red.length?red:rows.slice(0,1);
 }
 /* 「項目を1件減らすと、どれだけ増やせるか」 */
@@ -903,7 +905,7 @@ function markV2(r){
   return red;
 }
 function v2Overflow(r,L){return v2Gap(r,L||V2_FIXED(r))<17.95;}
-function pageV2(svc,r,m){return pageV2Raw(svc,r,m,v2Resolve(r));}
+function pageV2(svc,r,m){const o=V2CTX;V2CTX={svc,m};try{return pageV2Raw(svc,r,m,v2Resolve(r));}finally{V2CTX=o;}}
 function pageV2Raw(svc,r,m,L){
   const ph=(v,t)=>v?esc(v):`<span class="ph">${t}</span>`;
   const ups=r.updates.filter(x=>x.title||x.body),pls=r.plans.filter(x=>x.title||x.body);
@@ -1300,7 +1302,7 @@ async function discardPending(m,svc){
   updateBell();renderKeep();toast('修正を取り消しました');
 }
 function viewEdit(){
-  const m=ui.month,svc=svcById(ui.svc)||S.services[0];ui.svc=svc.id;NC=noChart(m,svc.id);
+  const m=ui.month,svc=svcById(ui.svc)||S.services[0];ui.svc=svc.id;V2CTX={svc,m};
   const base=getReport(m,svc.id),st=effStatus(m,svc.id);
   const lv=editLevel(m,svc.id),locked=lv!=='yes';
   const vp=viaPending(m,svc.id);   // ログの提出済みレポートの修正：仮保存の内容を編集する
