@@ -834,7 +834,7 @@ function chartV2(r,m,col,sid){
   const y=q=>T+(H-T-B)*(1-(q-lo)/(hi-lo)),gap=(W-L-Rr)/(n-1),x=i=>L+gap*i+4;let g='';
   const kp=[0,1,2,3,4,5].filter(i=>slotPre(m,sid,i)).length;   // リリース前の月（左から連続）は、薄い帯に「リリース前」と書く
   if(kp>0)g+=`<rect x="${L}" y="${T}" width="${x(kp-1)+gap/2-L}" height="${H-T-B}" fill="#f1f2f4"/><text x="${(L+x(kp-1)+gap/2)/2}" y="${(T+H-B)/2+3}" font-size="8" font-weight="700" text-anchor="middle" fill="#8a8f98" stroke="#f1f2f4" stroke-width="3" paint-order="stroke">リリース前</text>`;
-  for(let q=lo;q<=hi;q+=step){const yy=y(q);g+=`<line x1="${L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="#d9d9d9" stroke-width=".6"/><text x="${L-4}" y="${yy+2}" font-size="6.5" text-anchor="end" fill="#666">${q}</text>`;}
+  for(let q=lo;q<=hi;q+=step){const yy=y(q);g+=`<line x1="${kp>0?x(kp-1)+gap/2:L}" x2="${W-Rr}" y1="${yy}" y2="${yy}" stroke="#d9d9d9" stroke-width=".6"/><text x="${L-4}" y="${yy+2}" font-size="6.5" text-anchor="end" fill="#666">${q}</text>`;}
   const pts=v.map((q,i)=>isNaN(q)?null:x(i)+','+y(q)).filter(Boolean);   // 入っている月だけを、順に結ぶ
   if(pts.length>=2)g+=`<polyline fill="none" stroke="#111" stroke-width="1.2" stroke-linejoin="round" points="${pts.join(' ')}"/>`;
   v.forEach((q,i)=>{const last=i===n-1&&!isNaN(q);
