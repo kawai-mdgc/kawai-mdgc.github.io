@@ -65,6 +65,8 @@ th{background:#fafaf8;color:var(--sub);font-size:12px}
 tr:last-child td{border-bottom:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .svc-list{display:grid;grid-auto-rows:auto;align-items:stretch;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}@media(max-width:1500px){.svc-list{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:1150px){.svc-list{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:800px){.svc-list{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.svc-list{grid-template-columns:1fr}}
+.svc-card.off{background:#f7f7f8}.svc-card.off .svc-gr,.svc-card.off .svc-hd b{opacity:.5}
+.sw{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--sub,#6b7280);cursor:pointer;white-space:nowrap}.sw input{display:none}.sw i{width:34px;height:20px;border-radius:10px;background:#cfd3d9;position:relative;transition:.15s}.sw i:after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.sw input:checked+i{background:#22a559}.sw input:checked+i:after{left:16px}
 .svc-card{border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:16px;background:#fff;min-width:0}
 .svc-hd{display:flex;align-items:center;gap:8px;margin-bottom:12px}.svc-hd b{font-size:14px}.svc-hd .sp{flex:1}
 .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}.chip.ok{background:#e2f4ea;color:#1a7f4b}.chip.ng{background:#fdeceb;color:#c0392b}
@@ -349,6 +351,7 @@ const relOf=id=>{const s=S.services.find(x=>x.id===baseOf(id));return (s&&s.rele
 const chartEnd=m=>m>='2027-01'?addM(m,-2):addM(m,-1);   // グラフの右端の月：2027年1月号からは、発行日（12日）の時点で終わっている月（2か月前）まで。それ以前の号は、これまで通り前月まで
 const noChart=(m,id)=>!!(m&&id&&relOf(id))&&[0,1,2,3,4,5].every(i=>slotPre(m,id,i));   // 6か月ぜんぶがリリース前なら、グラフは出さない
 const slotPre=(m,id,i)=>{const rel=relOf(id);return !!(rel&&m&&id)&&addM(chartEnd(m),i-5)<rel;};   // グラフのi番目（0〜5）が、リリース前の月か
+const onS=()=>S.services.filter(x=>!x.off);   // 「休止」にしていない事業（休止中は、通知・未提出の数・新規作成から外す）
 const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:[])]);
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
@@ -445,7 +448,7 @@ function buildNotifs(){
   if(me.canEdit){
     const cur=curIssue(),[y,mo]=cur.split('-').map(Number),dl=new Date(y,mo-2,S.deadlineDay),diff=Math.round((startOfDay(dl)-startOfDay(nowD()))/86400000),md=`${dl.getMonth()+1}/${dl.getDate()}`;
     if(diff<=1)S.services.forEach(sv=>{
-      if(!inScope(sv.id))return;   // 事業部長には、自分の事業部の分だけ
+      if(sv.off||!inScope(sv.id))return;   // 事業部長には、自分の事業部の分だけ
       const r=(S.reports[cur]||{})[sv.id];if(r&&['submitted','approved'].includes(r.status))return;
       const when=diff===1?`提出期限は明日（${md}）です。`:diff===0?`提出期限は今日（${md}）です。`:`提出期限（${md}）を過ぎています。`;
       out.push({kind:'warn',diff,title:diff<0?'提出期限を過ぎています':diff===0?'今日が提出期限です':'明日が提出期限です',text:`「${sv.name}」${mShort(cur)}の${when}提出してください。`,go:r?{open:[cur,sv.id]}:{tab:'home'}});
@@ -1063,7 +1066,7 @@ function viewHome(){
   const ents=[];
   const cur=curIssue();
   Object.keys(S.reports).filter(m=>m>=cur).sort().reverse().forEach(m=>svcList().forEach(s=>{if(S.reports[m][s.id])ents.push({m,s});}));
-  const missing=S.services.filter(s=>!['','~2'].some(sf=>['submitted','approved'].includes(((S.reports[cur]||{})[s.id+sf]||{}).status)));   // 新旧どちらかが提出済みなら、未提出ではない
+  const missing=onS().filter(s=>!['','~2'].some(sf=>['submitted','approved'].includes(((S.reports[cur]||{})[s.id+sf]||{}).status)));   // 新旧どちらかが提出済みなら、未提出ではない
   const can=me.canEdit;
   const card=({m,s})=>{const st=effStatus(m,s.id),r=peek(m,s.id),canDel=can&&!['submitted','approved'].includes(st);   // 提出済みは削除もできない（取り下げてから）
     return `<div class="gcell hc" data-open="${m}|${s.id}">${canDel?`<button class="more" data-more="${m}|${s.id}" aria-label="メニュー">･･･</button><div class="cmenu" data-menu="${m}|${s.id}"><button data-rm="${m}|${s.id}">削除</button></div>`:''}<div class="cap"><b>${esc(s.name)}</b></div><div class="pres" data-pm="${m}" data-ps="${s.id}">${presHtml(m,s.id)}</div>${scaled(pageHtml(s,r,m),200)}
@@ -1122,7 +1125,7 @@ function newDialog(preSvc,copyFrom){
   const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:9;overflow:auto;padding:20px';
   const cur=curIssue(),has=id=>!!(S.reports[cur]||{})[id];   // 対象月にすでに作成済みか
   const vidOf=(id,v)=>id+(v?'~2':'');
-  const tpls=S.services.filter(x=>BASE2[x.id]);
+  const tpls=onS().filter(x=>BASE2[x.id]);
   let mode='new',sel=null;   // new＝新デザイン（標準）／old＝旧デザイン（フォルダの中）
   const firstSel=()=>{const id=preSvc&&tpls.some(x=>x.id===preSvc)&&!has(vidOf(preSvc,'2'))?preSvc:(tpls.find(x=>!has(vidOf(x.id,'2')))||{}).id;return id?id+'|2':null;};
   sel=firstSel();
@@ -1423,15 +1426,15 @@ function bulkDialog(r){
 }
 
 function viewAll(){
-  const m=curIssue(),done=S.services.filter(s=>['submitted','approved'].includes(effStatus(m,s.id))).length;
+  const m=curIssue(),done=onS().filter(s=>['submitted','approved'].includes(effStatus(m,s.id))).length;
   $('#main').innerHTML=`<div class="pane"><div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
-    <h2 style="margin:0">${mLabel(m)} 全体プレビュー</h2><span class="deadline">提出 ${done}/${S.services.length}</span><span class="spacer"></span>
+    <h2 style="margin:0">${mLabel(m)} 全体プレビュー</h2><span class="deadline">提出 ${done}/${onS().length}</span><span class="spacer"></span>
     <button class="btn" id="exp">データ書出し(JSON)</button><label class="btn" style="cursor:pointer">データ読込<input type="file" id="imp" accept=".json" hidden></label>
     <button class="btn pri" id="pdf">全サービスをPDFで保存</button></div>
-    <div class="grid" id="g">${S.services.map(s=>`<div class="gcell"><div class="cap"><b>${esc(s.name)}</b><span class="pill ${STATUS[effStatus(m,s.id)][1]}">${STATUS[effStatus(m,s.id)][0]}</span><button class="btn sm" data-p="${s.id}">PDF</button></div>${scaled(pageHtml(s,peek(m,s.id),m),280)}</div>`).join('')}</div></div>`;
+    <div class="grid" id="g">${onS().map(s=>`<div class="gcell"><div class="cap"><b>${esc(s.name)}</b><span class="pill ${STATUS[effStatus(m,s.id)][1]}">${STATUS[effStatus(m,s.id)][0]}</span><button class="btn sm" data-p="${s.id}">PDF</button></div>${scaled(pageHtml(s,peek(m,s.id),m),280)}</div>`).join('')}</div></div>`;
   fitAll($('#g'));
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const s=S.services.find(x=>x.id===b.dataset.p);downloadReportPdf(s,peek(m,s.id),m);});
-  $('#pdf').onclick=()=>{if(done<S.services.length&&!confirm('未提出のサービスがあります。このまま出力しますか？'))return;printPages(S.services.map(s=>pageHtml(s,peek(m,s.id),m)),`動向レポート_${m}`);};
+  $('#pdf').onclick=()=>{if(done<onS().length&&!confirm('未提出のサービスがあります。このまま出力しますか？'))return;printPages(onS().map(s=>pageHtml(s,peek(m,s.id),m)),`動向レポート_${m}`);};
   $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download=`doukou-${m}.json`;a.click();};
   $('#imp').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{S=JSON.parse(t);save();init();toast('読み込みました');}catch(x){toast('読込に失敗しました');}});};
 }
@@ -1463,12 +1466,13 @@ function headSettings(pane){
 }
 function svcSettings(pane){
   const html=`<div style="margin-bottom:18px"><h3 style="margin:0 0 6px;font-size:15px">サービス・テンプレート <small style="color:var(--sub);font-weight:400">管理者のみ</small></h3><p class="note" style="margin:0 0 14px">新しいサービスは、下の「サービスを追加」で作り、名前・色を入れて、テンプレート画像（今の5枚と同じ縦長 2380×3368 で、ヘッダーを含む背景）をアップロードすると使えます。リリース月を入れると、それより前の月のグラフは入力不要になります。</p>
-  <div class="svc-list">${S.services.map((s,i)=>`<div class="svc-card" style="border-top:5px solid ${s.color}"><div class="svc-hd"><input type="color" data-c="${i}" value="${s.color}" title="ブランドカラー" style="width:30px;height:30px;border-radius:8px;flex:none"><b style="font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</b><span class="sp"></span><button class="dangerlink" data-d="${i}">削除</button></div>
+  <div class="svc-list">${S.services.map((s,i)=>`<div class="svc-card${s.off?' off':''}" style="border-top:5px solid ${s.color}"><div class="svc-hd"><input type="color" data-c="${i}" value="${s.color}" title="ブランドカラー" style="width:30px;height:30px;border-radius:8px;flex:none"><b style="font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</b><span class="sp"></span><label class="sw" title="OFFにすると、この事業は通知・未提出の数・新規作成から外れます（作成済みのレポートはそのまま残ります）"><span>${s.off?'休止中':'運用中'}</span><input type="checkbox" data-off="${i}"${s.off?'':' checked'}><i></i></label><button class="dangerlink" data-d="${i}">削除</button></div>
    <div class="svc-gr"><label class="sf"><span>サービス名</span><input type="text" data-nm="${i}" value="${esc(s.name)}"></label><div style="display:flex;gap:10px;align-items:end"><div class="sf" style="flex:1"><span>リリース月</span>${V2_ADV[s.id]?'<select disabled><option>以前から</option></select>':`<div style="display:flex;gap:6px"><select disabled><option>${(s.release||String(new Date().getFullYear())).slice(0,4)}年</option></select><select data-rm="${i}"><option value="">月を選ぶ</option>${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}"${+(s.release||'-0').slice(5)===n?' selected':''}>${n}月</option>`).join('')}</select></div>`}</div></div><label class="btn${BASE2[s.id]?'':' pri'}" style="cursor:pointer;height:38px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box">${BASE2[s.id]?'画像を差し替える':'画像をアップロード'}<input type="file" data-tp="${i}" accept="image/png,image/webp,image/jpeg" hidden></label></div>
    </div>`).join('')}
   <button class="svc-add" id="addSvc">＋ サービスを追加</button></div></div>`;
   pane.querySelector('h2').insertAdjacentHTML('afterend',html);
   const q=(sel,fn)=>pane.querySelectorAll(sel).forEach(fn);
+  q('[data-off]',el=>el.onchange=()=>{const sv=S.services[el.dataset.off];if(el.checked)delete sv.off;else sv.off=true;save();render();toast(el.checked?`「${sv.name}」を運用中にしました`:`「${sv.name}」を休止にしました。通知は行かなくなります`);});
   q('[data-c]',el=>el.onchange=()=>{S.services[el.dataset.c].color=el.value;save();toast('保存しました');});
   q('[data-nm]',el=>el.onchange=()=>{S.services[el.dataset.nm].name=el.value;save();toast('保存しました');});
   q('[data-rm]',el=>el.onchange=()=>{const sv=S.services[el.dataset.rm],v=el.value;sv.release=v?(sv.release||String(new Date().getFullYear())).slice(0,4)+'-'+String(v).padStart(2,'0'):'';save();render();toast(v?'リリース月を保存しました':'リリース月を解除しました');});
