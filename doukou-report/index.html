@@ -303,9 +303,26 @@ const v2stack=(r,kind)=>V2(r)&&itemsOf(r,kind)===2&&r[kind==='updates'?'updLay':
 const V2_ADV={fuyouhin:['#FDD900','#000000'],osouji:['#46C9EF','#FFFFFF'],kaitori:['#18191E','#FFFFFF'],gaiheki:['#C487C8','#FFFFFF'],kaitai:['#4B585B','#FFFFFF']};
 const BASE2={osouji:'assets/base-osouji-v2-4k.png?v=2',fuyouhin:'assets/base-fuyouhin-v2-4k.png?v=2',kaitori:'assets/base-kaitori-v2-4k.png?v=2',gaiheki:'assets/base-gaiheki-v2-4k.png?v=2',kaitai:'assets/base-kaitai-v2-4k.png?v=2'};
 const CHEKI2='assets/cheki-cs-hd.webp';
+/* 管理者がアップロードしたテンプレート画像（Firestoreに圧縮して保存）。blob URLにして、既存の画像と同じように使う */
+const TPL_RATIO=2380/3368;
+async function setBase(id,dataUrl){const b=await (await fetch(dataUrl)).blob();BASE2[id]=URL.createObjectURL(b);}
+async function packTemplate(file){   // 縦横比を確認し、高画質のまま1MB未満に圧縮した dataURL を返す
+  const img=await new Promise((res,rej)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{URL.revokeObjectURL(u);res(i);};i.onerror=()=>rej(new Error('画像を読み込めませんでした'));i.src=u;});
+  if(Math.abs(img.width/img.height/TPL_RATIO-1)>0.02)throw new Error('縦横比が違います（今の5枚と同じ 2380×3368 の縦長で作ってください）');
+  const w=Math.min(img.width,2380),h=Math.round(w*img.height/img.width),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(img,0,0,w,h);
+  for(const [type,qs] of [['image/webp',[.95,.9,.85]],['image/jpeg',[.95,.92,.9,.85]]]){
+    for(const q of qs){const url=cv.toDataURL(type,q);if(url.startsWith('data:'+type)&&url.length<900000)return url;}
+  }
+  throw new Error('画像が大きすぎて保存できません（複雑な画像は、色数を減らして作り直してください）');
+}
 /* 同じ事業・同じ月に、新デザインのレポートも別に作れるようにする（保存のIDは「事業ID~2」。権限・色・名前は元の事業のものを使う） */
 const baseOf=id=>String(id).split('~')[0];
 const svcById=id=>{const b=S.services.find(x=>x.id===baseOf(id));return b&&String(id).includes('~')?{...b,id}:b;};
+const advOf=svc=>V2_ADV[baseOf(svc.id)]||[svc.color,svc.ink||inkOn(svc.color)];   // 追加したサービスは、ブランドカラーからラベルの色を決める
+const addM=(m,n)=>{const [y,mo]=m.split('-').map(Number),t=y*12+mo-1+n;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0');};
+const relOf=id=>{const s=S.services.find(x=>x.id===baseOf(id));return (s&&s.release)||'';};
+const slotPre=(m,id,i)=>{const rel=relOf(id);return !!(rel&&m&&id)&&addM(prevMonth(m),i-5)<rel;};   // グラフのi番目（0〜5）が、リリース前の月か
 const svcList=()=>S.services.flatMap(s=>[s,...(BASE2[s.id]?[svcById(s.id+'~2')]:[])]);
 const LIM={updTitle:{s:35,h:35},planTitle:{s:59,h:59},count:{s:270,h:Math.round(270*OVER_RATE)},ad:{s:270,h:Math.round(270*OVER_RATE)},advice:{s:100,h:Math.round(100*OVER_RATE)},message:{s:350,h:Math.round(350*OVER_RATE)}};
 const itemsOf=(r,k)=>Math.min(3,Math.max(1,r[k].filter(x=>(x.title||'').trim()||(x.body||'').trim()).length,r['n_'+k]||0));
@@ -570,7 +587,7 @@ const indexSnap=()=>{snap={};Object.keys(S.reports).forEach(m=>Object.keys(S.rep
 const LocalStore={
   async init(){try{const j=JSON.parse(localStorage.getItem('doukou-demo-v1'));if(j)S=j;}catch(e){}indexSnap();},
   _w(){try{localStorage.setItem('doukou-demo-v1',JSON.stringify(S));}catch(e){}},
-  async setReport(){this._w();},async delReport(){this._w();},async setConfig(){this._w();},async resolveNotice(id){notices=notices.map(n=>n.id===id?{...n,resolved:true}:n);},
+  async setReport(){this._w();},async delReport(){this._w();},async setConfig(){this._w();},async setTemplate(){this._w();},async resolveNotice(id){notices=notices.map(n=>n.id===id?{...n,resolved:true}:n);},
   async requestLogEdit(m,id){editReqs=[...editReqs.filter(r=>r.id!==key(m,id)+'__'+me.email),{id:key(m,id)+'__'+me.email,month:m,service:id,email:me.email,name:me.name,at:new Date().toISOString()}];},
   async approveLogEdit(x){const k=key(x.month,x.service),cur=logGrants[k]||{month:x.month,service:x.service,grants:{}};logGrants[k]={...cur,grants:{...cur.grants,[ek(x.email)]:{email:x.email,name:x.name,by:me.name,until:Date.now()+864e5}}};editReqs=editReqs.filter(r=>r.id!==x.id);},
   async rejectLogEdit(x){editReqs=editReqs.filter(r=>r.id!==x.id);},
@@ -592,7 +609,7 @@ function demoSample(){
 }
 const DemoStore={
   async init(){S.reports=demoSample();indexSnap();},
-  async setReport(){},async delReport(){},async setConfig(){},async requestEdit(){},
+  async setReport(){},async delReport(){},async setConfig(){},async setTemplate(){},async requestEdit(){},
   async requestLogEdit(m,id){return LocalStore.requestLogEdit(m,id);},async approveLogEdit(x){return LocalStore.approveLogEdit(x);},async rejectLogEdit(x){return LocalStore.rejectLogEdit(x);},
   async approve(e){return LocalStore.approve(e);},async reject(e){return LocalStore.reject(e);},async revoke(e){return LocalStore.revoke(e);}   // デモでも、承認・却下の動きは画面上で試せる（保存はされない）
 };
@@ -600,6 +617,7 @@ const FireStore={
   async init(){
     const c=await db.collection('config').doc('main').get();
     if(c.exists){const d=c.data();S.deadlineDay=d.deadlineDay||12;if(d.services&&d.services.length)S.services=d.services;}
+    try{(await db.collection('templates').get()).forEach(d=>{const u=d.data().img;if(u)BASE2[d.id]=u;});for(const k of Object.keys(BASE2))if(String(BASE2[k]).startsWith('data:'))await setBase(k,BASE2[k]);}catch(e){}   // 追加したサービスのテンプレート画像
     recalcRole();
     /* 設定（事業部長など）は、ほかの管理者が変えたら、開いたままでもすぐ反映する。古い内容で上書きしてしまうのを防ぐ */
     let cfgFirst=true;
@@ -649,6 +667,7 @@ const FireStore={
   revoke(email){return db.collection('access').doc('main').set({editors:access.editors.filter(x=>x!==email),decisions:access.decisions||{}});},
   setReport(m,id,r){return db.collection('reports').doc(key(m,id)).set({month:m,service:id,report:clone(r)});},
   delReport(m,id){return db.collection('reports').doc(key(m,id)).delete();},
+  async setTemplate(id,img){await db.collection('templates').doc(id).set({img,at:new Date().toISOString()});},
   setConfig(){const heads={},em=[];S.services.forEach(s=>{const e=String(s.headEmail||'').trim().toLowerCase();if(e){heads[s.id]=e;em.push(e);}});
     return db.collection('config').doc('main').set({deadlineDay:S.deadlineDay,services:clone(S.services),heads,headEmails:[...new Set(em)]});}   // heads／headEmails は、Firestoreのルールが事業部長を見分けるのに使う
 };
@@ -750,7 +769,7 @@ function validate(r,m,id){
   r.plans.forEach((x,i)=>{over(x.title,limitForKey(r,'plans.0.title'),`予定${i+1}の見出し`);over(x.body,limBody(r,'plans'),`予定${i+1}の本文`);});
   over(r.count,limitForKey(r,'count'),'直近の件数動向');over(r.ad,limitForKey(r,'ad'),'直近の広告動向');over(r.advice,limitForKey(r,'advice'),'ワンポイントアドバイス');over(r.message,limitForKey(r,'message'),'運営者からのメッセージ');
   if(V2(r)){if(v2Overflow(r)){const nm=v2Culprits(r).map(x=>v2Name(x.k));e.push('内容がページに収まりません（セクションの間が18pxを下回ります）。'+(nm.length?nm.join('、')+'を減らしてください':'文字数や改行を減らしてください'));}}
-  if(V2(r)){const c=r.chart||[];if(c.length<6||c.some(v=>String(v).trim()===''||isNaN(Number(v))||Number(v)<0))e.push('直近6か月の依頼件数を、すべて数字で入力してください');}
+  if(V2(r)){const c=r.chart||[];if(c.length<6||c.some((v,i)=>!slotPre(m,id,i)&&(String(v).trim()===''||isNaN(Number(v))||Number(v)<0)))e.push('直近6か月の依頼件数を、すべて数字で入力してください'+(relOf(id)?'（リリース前の月は不要です）':''));}
   return e;
 }
 function effStatus(m,id){const r=(S.reports[m]||{})[id];if(!r)return 'empty';
@@ -777,7 +796,7 @@ const effLayout=(svc,r,m)=>r.layout==='auto'||!LAY_NAME[r.layout]&&r.layout!=='s
 /* ページ描画（レイアウトはすべて自動。デザイナーの微調整相当の処理） */
 function chartV2(r,m,col,sid){
   const raw=(r.chart||[]),n=6,mo=Number(prevMonth(m).split('-')[1]);
-  const v=raw.map(x=>String(x).trim()===''||isNaN(Number(x))||Number(x)<0?NaN:Number(x)),have=v.filter(x=>!isNaN(x));
+  const v=raw.map((x,i)=>slotPre(m,sid,i)||String(x).trim()===''||isNaN(Number(x))||Number(x)<0?NaN:Number(x)),have=v.filter(x=>!isNaN(x));
   const W=300,H=100,L=26,Rr=20,T=14,B=18,lab=i=>((mo-1-(n-1-i))%12+12)%12+1;
   const head=`<div class="legend"><i></i>依頼件数（直近${n}か月）</div>`;
   let lo=0,hi=100,step=20;
@@ -787,9 +806,10 @@ function chartV2(r,m,col,sid){
   const pts=v.map((q,i)=>isNaN(q)?null:x(i)+','+y(q)).filter(Boolean);   // 入っている月だけを、順に結ぶ
   if(pts.length>=2)g+=`<polyline fill="none" stroke="#111" stroke-width="1.2" stroke-linejoin="round" points="${pts.join(' ')}"/>`;
   v.forEach((q,i)=>{const last=i===n-1&&!isNaN(q);
+    if(slotPre(m,sid,i))g+=`<text x="${x(i)}" y="${y(lo)-3}" font-size="8" text-anchor="middle" fill="#999">－</text>`;
     if(!isNaN(q))g+=`<circle cx="${x(i)}" cy="${y(q)}" r="${last?3.6:2.2}" fill="${last?col:'#111'}" ${last?'stroke="#111" stroke-width=".9"':''}/><text x="${x(i)}" y="${y(q)-(last?6:5)}" font-size="7" ${last?'font-weight="700"':''} text-anchor="middle" fill="#111">${q}</text>`;
     g+=`<text x="${x(i)}" y="${H-5}" font-size="7" text-anchor="middle" fill="#444" ${i===n-1?'font-weight="700"':''}>${lab(i)}月</text>`;});
-  if(!have.length)g+=`<text x="${(L+W-Rr)/2+4}" y="${(T+H-B)/2+3}" font-size="8" text-anchor="middle" fill="#bbb">6か月分の件数を入力してください</text>`;
+  if(!have.length&&!v.some((q,i)=>slotPre(m,sid,i)))g+=`<text x="${(L+W-Rr)/2+4}" y="${(T+H-B)/2+3}" font-size="8" text-anchor="middle" fill="#bbb">6か月分の件数を入力してください</text>`;
   return `<div class="chartbox">${head}<svg viewBox="0 0 ${W} ${H}"><text x="${L-4}" y="8" font-size="6.5" text-anchor="end" fill="#666">(件)</text>${g}</svg></div>`;
 }
 /* 新デザインが1ページに収まるかを、画面に出さずに測る */
@@ -862,7 +882,7 @@ function pageV2Raw(svc,r,m,L){
     return `<div class="g${n}${st&&n>=2?'s':''}">`+a.map((u,i)=>`<div class="it${sq?' sq':''}"><h5>${sq||n<2?'':`<span class="n">${i+1}</span>`}${esc(u.title)}</h5><p>${esc(u.body)}</p></div>`).join('')+'</div>';};
   const msg=t=>t?esc(t):ph('','入力してください');   // 書き出しの1文も、ほかの文と同じ太さ
   const bg=BASE2[baseOf(svc.id)]?`background-image:url(${BASE2[baseOf(svc.id)]});`:'';
-  return `<div class="page v2" style="${bg}--advbg:${(V2_ADV[baseOf(svc.id)]||['#111','#fff'])[0]};--advtx:${(V2_ADV[baseOf(svc.id)]||['#111','#fff'])[1]};--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
+  return `<div class="page v2" style="${bg}--advbg:${advOf(svc)[0]};--advtx:${advOf(svc)[1]};--c:${svc.color};--ink2:${svc.ink||inkOn(svc.color)};--tint:${svc.color}2e">
    <div class="mo">${Number(m.slice(5))}</div>
    <div class="bd">
     ${sec('今月のプロダクトアップデート',grp(ups,false,'アップデートが入ります',L.u==='stack'))}
@@ -1082,7 +1102,7 @@ function newDialog(preSvc,copyFrom){
   const mark=()=>{d.querySelectorAll('[data-s]').forEach(b=>b.style.outline=b.dataset.s===sel?'2px solid #1b1b1b':'none');d.querySelector('#ng').disabled=!sel;};
   const paint=()=>{
     d.querySelector('#bk').style.display=mode==='old'?'flex':'none';
-    d.querySelector('#tp').innerHTML=mode==='old'?S.services.map(s=>card(s,'')).join(''):tpls.map(s=>card(s,'2')).join('')+oldFolder;
+    d.querySelector('#tp').innerHTML=mode==='old'?S.services.filter(s=>s.base).map(s=>card(s,'')).join(''):tpls.map(s=>card(s,'2')).join('')+oldFolder;
     d.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(b.dataset.ex==='1'){d.remove();const [i0,w0]=b.dataset.s.split('|');openReport(cur,vidOf(i0,w0));return;}   // 作成済みのものは、押すとそのまま編集へ
       sel=b.dataset.s;mark();});
     const of=d.querySelector('[data-old]');if(of)of.onclick=()=>{mode='old';sel=null;paint();};
@@ -1268,7 +1288,7 @@ function viewEdit(){
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const cmo=Number(prevMonth(m).split('-')[1]);
   const anyCarry=carry.some(v=>v!==null);
-  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>{const cl=i<5&&carry[i]!==null;return `<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" value="${esc((r.chart||[])[i])}"${cl?' disabled title="先月のレポートから引き継いだ数字です" style="background:#f3f4f6;color:#9ca3af;cursor:not-allowed"':''}></label>`;}).join('')}</div>${anyCarry?'<p class="note" style="margin:8px 0 0">グレーの数字は、先月のレポートから引き継いだものです（ここでは変更できません）。直すときは、「ログ」で先月のレポートを修正してください。今月の分（右端）だけ入力します。</p>':''}</div>`;
+  const chartIn=`<div class="f"><label><span>直近6か月の依頼件数（数値のみ）</span></label><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${[0,1,2,3,4,5].map(i=>{const cl=i<5&&carry[i]!==null,pre=slotPre(m,svc.id,i);return `<label style="display:grid;gap:3px;font-size:11px;color:var(--sub)">${((cmo-1-(5-i))%12+12)%12+1}月<input type="number" min="0" inputmode="numeric" data-k="chart.${i}" placeholder="${pre?'－':''}" value="${esc((r.chart||[])[i])}"${cl||pre?` disabled title="${pre?'リリース前の月です（入力不要）':'先月のレポートから引き継いだ数字です'}" style="background:#f3f4f6;color:#9ca3af;cursor:not-allowed"`:''}></label>`;}).join('')}</div>${anyCarry?'<p class="note" style="margin:8px 0 0">グレーの数字は、先月のレポートから引き継いだものです（ここでは変更できません）。直すときは、「ログ」で先月のレポートを修正してください。今月の分（右端）だけ入力します。</p>':''}</div>`;
   const tail=V2(r)?`<div class="card"><h3>③ 直近の件数動向 <small>グラフ＋コメント</small></h3>${chartIn}${inp('コメント（前月比などの数字＋要因を1〜2文で）','count',limitForKey(r,'count'),3)}</div>
       <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}${lay('row')}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
@@ -1411,10 +1431,11 @@ function viewAdmin(){
   <h2 style="margin-top:32px">テンプレート設定 <small style="font-size:12px;color:var(--sub);font-weight:400">※ここだけ年1回程度メンテナンス</small></h2>
   <div class="card"><div class="f"><label><span>締切日（毎月）</span></label><input type="number" id="dl" min="1" max="28" value="${S.deadlineDay}" style="width:100px"></div>
   <div class="f"><label><span>サービス一覧（ブランドカラー / 名前 / 担当）</span></label>
-  ${S.services.map((s,i)=>`<div class="svcrow"><input type="color" data-c="${i}" value="${s.color}"><input type="text" data-nm="${i}" value="${esc(s.name)}"><input type="text" data-o="${i}" value="${esc(s.owner)}"><button class="btn sm" data-d="${i}">削除</button></div>`).join('')}
+  ${S.services.map((s,i)=>`<div class="svcrow" style="margin-bottom:2px"><input type="color" data-c="${i}" value="${s.color}"><input type="text" data-nm="${i}" value="${esc(s.name)}"><input type="text" data-o="${i}" value="${esc(s.owner)}"><button class="btn sm" data-d="${i}">削除</button></div>
+  <div class="note" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 14px 42px"><label style="display:flex;gap:6px;align-items:center">リリース月 <input type="month" data-rel="${i}" value="${esc(s.release||'')}" style="width:150px"></label><span>テンプレート：${BASE2[s.id]?'<b style="color:var(--ok)">設定済み</b>':'<b style="color:var(--ng)">未設定</b>（画像を入れるとレポートを作れます）'}</span><label class="btn sm" style="cursor:pointer">${BASE2[s.id]?'画像を差し替える':'画像をアップロード'}<input type="file" data-tp="${i}" accept="image/png,image/webp,image/jpeg" hidden></label></div>`).join('')}
   <button class="btn sm" id="addSvc">＋ サービスを追加</button></div></div>
   <div class="card"><h3>過去号データの取り込み <small>管理者のみ・最初の1回</small></h3><p class="note" style="margin:0 0 10px">Figmaから取り込んだ過去号（JSON）を、ログに登録します。すでにあるレポートは上書きしません。</p><input type="file" id="seedFile" accept=".json"></div>
-  <p class="note">サービスを追加すると、自動でレポートが1つ増えます。バッジの文字色はブランドカラーの明るさから自動で白/黒を選びます。</p></div>`;
+  <p class="note">サービスを追加したら、テンプレート画像（今の5枚と同じ縦長の画像。ヘッダーを含む背景）をアップロードしてください。リリース月を入れると、それより前の月のグラフは入力不要になります。バッジの文字色はブランドカラーの明るさから自動で白/黒を選びます。</p></div>`;
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{getReport(m,b.dataset.a).status='approved';save();render();});
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const note=prompt('差し戻しコメント（承認取消の場合は空でOK）','');if(note===null)return;const r=getReport(m,b.dataset.r);r.status='draft';r.note=note;save();render();});
   document.querySelectorAll('[data-nudge]').forEach(b=>b.onclick=()=>{const s=S.services.find(x=>x.id===b.dataset.nudge);navigator.clipboard?.writeText(`${s.owner}\n${mLabel(m)}の動向レポート入力をお願いします（締切：${Number(m.slice(5))}/${S.deadlineDay}）。`);toast('催促文をコピーしました');});
@@ -1422,6 +1443,10 @@ function viewAdmin(){
   document.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{S.services[el.dataset.c].color=el.value;save();});
   document.querySelectorAll('[data-nm]').forEach(el=>el.onchange=()=>{S.services[el.dataset.nm].name=el.value;save();});
   document.querySelectorAll('[data-o]').forEach(el=>el.onchange=()=>{S.services[el.dataset.o].owner=el.value;save();});
+  document.querySelectorAll('[data-rel]').forEach(el=>el.onchange=()=>{const v=el.value;if(v&&!/^20\d\d-(0[1-9]|1[0-2])$/.test(v)){toast('年と月を選んでください');return;}S.services[el.dataset.rel].release=v||'';save();render();toast(v?'リリース月を保存しました':'リリース月を解除しました');});
+  document.querySelectorAll('[data-tp]').forEach(el=>el.onchange=async()=>{const f=el.files[0];if(!f)return;const sv=S.services[el.dataset.tp];
+    try{toast('画像を変換しています…');const url=await packTemplate(f);await store.setTemplate(sv.id,url);await setBase(sv.id,url);sv.tpl=true;save();render();toast('テンプレートを保存しました');}
+    catch(x){toast(x.message||'保存できませんでした');el.value='';}});
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(S.services.length<2)return;if(confirm('削除しますか？')){S.services.splice(+b.dataset.d,1);save();render();}});
   $('#seedFile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{importSeed(JSON.parse(t));}catch(x){toast('JSONを読み込めませんでした');}});};
   $('#addSvc').onclick=()=>{S.services.push({id:'s'+Date.now(),name:'新サービス',color:'#6b4bd6',owner:'担当者'});save();render();};
