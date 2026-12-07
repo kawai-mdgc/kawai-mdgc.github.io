@@ -995,8 +995,11 @@ function render(){
   {const sg=ui.tab==='edit'?ui.month+'|'+ui.svc:'';if(sg!==lastPresSig){lastPresSig=sg;beat();}}
   if(!['home','log','edit'].concat(adminUI()?['settings','review']:[]).includes(ui.tab))ui.tab='home';
   $('#tabs').innerHTML='';
+  const vk=ui.tab+'|'+(ui.tab==='edit'?ui.month+'|'+ui.svc:''),mn=document.querySelector('#main'),pn=document.querySelector('.pane'),keep=vk===lastViewKey?[window.scrollY,mn?mn.scrollTop:0,pn?pn.scrollTop:0]:null;   // 同じ画面を描き直すときは、スクロール位置を保つ（設定でボタンを押しても、上に戻らない）
   ({home:viewHome,log:viewLog,edit:viewEdit,review:viewReview,settings:viewSettings,all:viewAll,admin:viewAdmin,spec:viewSpec})[ui.tab]();
+  lastViewKey=vk;if(keep){window.scrollTo(0,keep[0]);const m2=document.querySelector('#main');if(m2)m2.scrollTop=keep[1];const p2=document.querySelector('.pane');if(p2)p2.scrollTop=keep[2];}
 }
+let lastViewKey='';
 
 
 /* 現在号：今月の翌月号（例：11月中は12月号）。号の締切は、その前月の12日（12月号は11/12）。過去の号は自動でログへ */
