@@ -1442,7 +1442,9 @@ function viewAll(){
 /* 設定：サービスの追加・色・名前・リリース月・テンプレート画像（管理者のみ） */
 const relYears=cur=>{const y=new Date().getFullYear(),c=+(cur||'0').slice(0,4),a=Math.min(y-1,c||y),b=Math.max(y+3,c);const o=[];for(let i=a;i<=b;i++)o.push(i);return o;};
 /* 設定：各事業の事業部長。名簿（名前・メール）に登録した人を、プルダウンで選ぶと、メールアドレスが自動で入る（グレーで変更不可） */
+let rosOpen=null;   // 名簿：全事業に事業部長が入っていれば閉じる（小さなリンクだけ）。空きがあれば、最初から開く
 function headSettings(pane){
+  if(rosOpen===null)rosOpen=S.services.some(x=>!String(x.headEmail||'').trim());
   const ros=S.roster||(S.roster=[]),cand=new Map();
   ros.forEach(u=>{const e=String(u.email||'').trim().toLowerCase();if(e)cand.set(e,u.name||e);});
   S.services.forEach(x=>{const e=String(x.headEmail||'').toLowerCase();if(e&&!cand.has(e))cand.set(e,x.headName||e);});   // 今入っている事業部長も選べる
@@ -1451,9 +1453,9 @@ function headSettings(pane){
   ${S.services.map((s,i)=>{const e=String(s.headEmail||'').toLowerCase();
    return `<div class="svcrow" style="grid-template-columns:150px 1fr 1.4fr"><span style="min-width:0;font-weight:600;font-size:13px"><span class="dot" style="background:${s.color};display:inline-block;margin-right:6px"></span>${esc(s.name)}</span>
    <select data-hs="${i}" style="height:38px;border:1px solid #e5e7eb;border-radius:8px;padding:0 10px;background:#fff;font:inherit;font-size:13px;min-width:0"><option value="">未設定</option>${list.map(c=>`<option value="${esc(c.email)}"${c.email===e?' selected':''}>${esc(c.name)}</option>`).join('')}</select><input type="text" value="${esc(e)}" disabled placeholder="（選ぶと自動で入ります）" style="background:#f3f4f6;color:#9ca3af;-webkit-text-fill-color:#9ca3af;cursor:not-allowed"></div>`;}).join('')}
-  <h4 style="margin:18px 0 8px;font-size:13px">選べる人の名簿</h4>
-  ${ros.length?ros.map((u,i)=>`<div class="svcrow" style="grid-template-columns:1fr 1.4fr auto"><input type="text" data-rn="${i}" value="${esc(u.name||'')}" placeholder="名前"><input type="text" data-re="${i}" value="${esc(u.email||'')}" placeholder="メールアドレス（@${DOMAIN}）"><button class="dangerlink" data-rd="${i}">削除</button></div>`).join(''):'<p class="note" style="margin:0 0 8px">まだ登録がありません。</p>'}
-  <button class="svc-add" id="addRos" style="padding:8px">＋ 人を追加</button></div>`;
+  <button class="dangerlink" id="rosT" style="margin:${rosOpen?'16px 0 8px':'10px 0 0'};font-size:${rosOpen?13:11}px;font-weight:${rosOpen?700:400};color:${rosOpen?'var(--ink,#111)':'var(--sub,#6b7280)'};text-decoration:none;display:flex;align-items:center;gap:6px">${rosOpen?`選べる人の名簿（${ros.length}人）<span style="color:var(--sub,#6b7280);font-weight:400;font-size:12px">▲ 閉じる</span>`:'名簿を編集'}</button>
+  ${!rosOpen?'':ros.length?ros.map((u,i)=>`<div class="svcrow" style="grid-template-columns:1fr 1.4fr auto"><input type="text" data-rn="${i}" value="${esc(u.name||'')}" placeholder="名前"><input type="text" data-re="${i}" value="${esc(u.email||'')}" placeholder="メールアドレス（@${DOMAIN}）"><button class="dangerlink" data-rd="${i}">削除</button></div>`).join(''):'<p class="note" style="margin:0 0 8px">まだ登録がありません。</p>'}
+  ${rosOpen?'<button class="svc-add" id="addRos" style="padding:8px">＋ 人を追加</button>':''}</div>`;
   pane.querySelector('.card').insertAdjacentHTML('afterend',html);
   pane.querySelectorAll('[data-hs]').forEach(el=>el.onchange=()=>{const sv=S.services[el.dataset.hs],c=list.find(x=>x.email===el.value);
     sv.headName=c?c.name:'';sv.headEmail=c?c.email:'';recalcRole();applyRoleUI();save();render();toast('保存しました');});
@@ -1462,7 +1464,8 @@ function headSettings(pane){
     if(v&&!v.endsWith('@'+DOMAIN)){toast(`@${DOMAIN} のメールアドレスを入れてください`);el.value=ros[el.dataset.re].email||'';return;}
     ros[el.dataset.re].email=v;save();render();toast('保存しました');});
   pane.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{const u=ros[b.dataset.rd];if(S.services.some(x=>u.email&&String(x.headEmail||'').toLowerCase()===u.email.toLowerCase())&&!confirm('この人は、いま事業部長に設定されています。名簿から消しても、事業部長のままです。消しますか？'))return;ros.splice(+b.dataset.rd,1);save();render();});
-  $('#addRos').onclick=()=>{ros.push({name:'',email:''});save();render();};
+  $('#rosT').onclick=()=>{rosOpen=!rosOpen;render();};
+  if(rosOpen)$('#addRos').onclick=()=>{ros.push({name:'',email:''});save();render();};
 }
 function svcSettings(pane){
   const html=`<div style="margin-bottom:18px"><h3 style="margin:0 0 6px;font-size:15px">サービス・テンプレート <small style="color:var(--sub);font-weight:400">管理者のみ</small></h3><p class="note" style="margin:0 0 14px">新しいサービスは、下の「サービスを追加」で作り、名前・色を入れて、テンプレート画像（今の5枚と同じ縦長 2380×3368 で、ヘッダーを含む背景）をアップロードすると使えます。リリース月を入れると、それより前の月のグラフは入力不要になります。</p>
