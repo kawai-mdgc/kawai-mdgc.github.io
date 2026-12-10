@@ -846,7 +846,7 @@ function chartV2(r,m,col,sid){
   const W=300,H=100,L=26,Rr=20,T=14,B=18,lab=i=>((mo-1-(n-1-i))%12+12)%12+1;
   const head=`<div class="legend"><i></i>依頼件数（直近${n}か月）</div>`;
   let lo=0,hi=100,step=20;
-  if(have.length){const mx=Math.max(...have),mn=Math.min(...have);step=(mx-mn)>100?50:20;lo=Math.max(0,Math.floor((mn-step/2)/step)*step);hi=Math.ceil((mx+step/4)/step)*step;if(hi<=lo)hi=lo+step;hi=Math.ceil((mx+(hi-lo)*.2)/step)*step;if(hi<=lo)hi=lo+step;}   // 一番高い点の上に、数字が入る余白を取る（上の凡例にぶつからないように）
+  if(have.length){const mx=Math.max(...have),mn=Math.min(...have);step=(mx-mn)>100?50:20;lo=Math.max(0,Math.floor((mn-step/2)/step)*step);hi=Math.ceil((mx+step/4)/step)*step;if(hi<=lo)hi=lo+step;}
   const y=q=>T+(H-T-B)*(1-(q-lo)/(hi-lo)),gap=(W-L-Rr)/(n-1),x=i=>L+gap*i+4;let g='';
   const kp=[0,1,2,3,4,5].filter(i=>slotPre(m,sid,i)).length;   // リリース前の月（左から連続）は、薄い帯に「リリース前」と書く
   if(kp>0)g+=`<rect x="${L}" y="${T}" width="${x(kp-1)+gap/2-L}" height="${H-T-B}" fill="#f1f2f4"/>${kp===1?(()=>{const cx=(L+x(0)+gap/2)/2,ch=[...'リリース前'],st=9,y0=(T+H-B)/2-st*(ch.length-1)/2+3;return ch.map((c,j)=>{const y=y0+j*st;return c==='ー'?`<line x1="${cx}" y1="${y-6.5}" x2="${cx}" y2="${y+0.5}" stroke="#8a8f98" stroke-width="1.1"/>`:`<text x="${cx}" y="${y}" font-size="8" font-weight="700" text-anchor="middle" fill="#8a8f98">${c}</text>`;}).join('');})():`<text x="${(L+x(kp-1)+gap/2)/2}" y="${(T+H-B)/2+3}" font-size="8" font-weight="700" text-anchor="middle" fill="#8a8f98" stroke="#f1f2f4" stroke-width="3" paint-order="stroke">リリース前</text>`}`;
