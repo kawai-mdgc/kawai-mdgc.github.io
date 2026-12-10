@@ -90,7 +90,8 @@ tr:last-child td{border-bottom:0}
 /* ===== report page: Figmaフレーム 595 x 842 px 基準（数値はFigma指定そのまま） ===== */
 .pagebox{position:relative;flex:none}
 .page{--k:1;width:595px;height:842px;position:relative;overflow:hidden;background:#fff center/100% 100% no-repeat;
-  font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-weight:400;color:#222;box-shadow:0 2px 14px rgba(0,0,0,.12)}
+  font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-weight:400;color:#222;box-shadow:0 2px 14px rgba(0,0,0,.12);
+  text-spacing-trim:space-all;font-kerning:none;font-feature-settings:"palt" 0}   /* 「」の連続で、詰め処理をしない：画面と、PDF（html2canvas）の描画で、括弧の位置・形がずれないように */
 .page .bd{position:absolute;inset:0;padding:18px 16px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;font-size:calc(8px*var(--k))}
 .page .fb{position:absolute;right:9px;top:0;width:146px;height:170px;background:var(--c);color:var(--ink2);border-radius:0 0 8px 8px;padding:8px}
 .page .fb b{font-size:11px}.page .fb div{font-size:30px;font-weight:700;line-height:1.1;margin-top:8px}
