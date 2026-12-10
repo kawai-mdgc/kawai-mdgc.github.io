@@ -605,8 +605,16 @@ function renderKeep(focusKey){
 const HIST_SHOW=['create','edit','import','submit','withdraw','pend','logreq','logok','logng'];
 function metaHtml(m,svc,r){const st=effStatus(m,svc.id);
   return `${mLabel(m)} ／ 担当：${esc(svc.headName||svc.owner)} ／ <span class="pill ${STATUS[st][1]}">${STATUS[st][0]}</span>${r.createdBy?`<br>作成：${esc(r.createdBy.name)}（${fmt(r.createdAt)}）　最終編集：${esc((r.updatedBy||r.createdBy).name)}（${fmt(r.updatedAt||r.createdAt)}）`:''}`;}
-function histHtml(r){const l=(r.history||[]).filter(h=>HIST_SHOW.includes(h.action));
-  return l.length?[...l].reverse().slice(0,12).map(h=>`${fmt(h.at)}　<b>${esc(h.by.name)}</b>　${ACT[h.action]||h.action}`).join('<br>'):'まだ履歴がありません（最初の入力から記録されます）';}
+function histHtml(r){const l=(r.history||[]).map((h,i)=>({...h,i})).filter(h=>HIST_SHOW.includes(h.action)),ad=adminUI();
+  return l.length?[...l].reverse().slice(0,12).map(h=>`${fmt(h.at)}　<b>${esc(h.by.name)}</b>　${ACT[h.action]||h.action}${ad?`　<a href="#" data-hdel="${h.i}" style="color:#c0392b;font-size:11px;text-decoration:none">削除</a>`:''}`).join('<br>'):'まだ履歴がありません（最初の入力から記録されます）';}
+document.addEventListener('click',async e=>{   // 履歴の「削除」（管理者のみ）：その1行だけを、履歴から消す
+  const a=e.target.closest&&e.target.closest('[data-hdel]');if(!a)return;e.preventDefault();
+  if(!adminUI()||ui.tab!=='edit')return;const r=((S.reports[ui.month]||{})[ui.svc]);if(!r||!r.history)return;
+  const h=r.history[+a.dataset.hdel];if(!h||!confirm(`この履歴を消しますか？\n${fmt(h.at)}　${h.by.name}　${ACT[h.action]||h.action}\n（レポートの中身は変わりません）`))return;
+  r.history.splice(+a.dataset.hdel,1);
+  try{await store.setReport(ui.month,ui.svc,r);toast('履歴を消しました');}catch(x){toast('保存に失敗しました：'+(x.message||x));}
+  patchEditInfo();
+});
 function patchEditInfo(){
   if(ui.tab!=='edit')return;const svc=svcById(ui.svc);if(!svc)return;
   const r=peek(ui.month,svc.id),mt=document.querySelector('.form .meta'),h=document.querySelector('.form .hist');
