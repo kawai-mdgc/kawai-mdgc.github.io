@@ -782,6 +782,10 @@ async function boot(){
   });
 }
 const $=s=>document.querySelector(s);
+/* 文末の、いらない改行・空白を消す（文の途中の改行は、そのまま） */
+const trimEndStr=v=>String(v).replace(/[\s\u3000]+$/,'');
+const trimDeep=o=>typeof o==='string'?trimEndStr(o):Array.isArray(o)?o.map(trimDeep):(o&&typeof o==='object')?Object.fromEntries(Object.entries(o).map(([k,v])=>[k,trimDeep(v)])):o;
+const trimInPlace=o=>{if(Array.isArray(o)){o.forEach((v,i)=>{if(typeof v==='string')o[i]=trimEndStr(v);else trimInPlace(v);});}else if(o&&typeof o==='object'){Object.keys(o).forEach(k=>{if(typeof o[k]==='string'){if(!['status','note'].includes(k))o[k]=trimEndStr(o[k]);}else if(k!=='history'&&k!=='pending')trimInPlace(o[k]);});}};
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const len=s=>[...(s||'')].length;
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2200);}
@@ -919,6 +923,7 @@ function markV2(r){
 function v2Overflow(r,L){return v2Gap(r,L||V2_FIXED(r))<17.95;}
 function pageV2(svc,r,m){const o=V2CTX;V2CTX={svc,m};try{return pageV2Raw(svc,r,m,v2Resolve(r));}finally{V2CTX=o;}}
 function pageV2Raw(svc,r,m,L){
+  r=trimDeep(r);   // 表示のときも、文末の改行は無かったことにする（すでに入っているものも、きれいになる）
   const ph=(v,t)=>v?esc(v):`<span class="ph">${t}</span>`;
   const ups=r.updates.filter(x=>x.title||x.body),pls=r.plans.filter(x=>x.title||x.body);
   const sec=(t,inner)=>`<section><div class="sh"><span>${t}</span></div>${inner}</section>`;
@@ -1181,6 +1186,7 @@ function nextMonth(m){const [y,mo]=m.split('-').map(Number),d=new Date(y,mo,1);r
 
 /* 提出：必須項目と文字数を確認 → 提出済みにする → PDFの保存画面を開く */
 async function submitReport(m,svc,r){
+  trimInPlace(r);   // 提出するときにも、文末の改行を消す
   const e=validate(r,m,svc.id);
   if(e.length){
     window._tried=ui.month+'|'+ui.svc;if(V2(r)&&ui.tab==='edit')markV2(r);
@@ -1375,8 +1381,9 @@ ${tail}
     document.querySelectorAll('#fields .cnt').forEach(c=>{const k=c.dataset.f,l=limitForKey(r,k),n=len(k.split('.').reduce((o,x)=>o[x],r));c.textContent=cntText(n,l);c.className='cnt '+cntCls(n,l);});
     if(V2(r))markV2(r);draw(svc,r,m);});
   const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
-  document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=()=>{
+  document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=ev=>{
     attach();
+    if(ev&&ev.type==='change'&&typeof el.value==='string'&&el.type!=='number'){const t=trimEndStr(el.value);if(t!==el.value)el.value=t;}   // 入力が終わったとき（欄を出たとき）に、文末の改行を消す
     const path=el.dataset.k.split('.');let o=r;for(let i=0;i<path.length-1;i++)o=o[path[i]];o[path[path.length-1]]=el.value;
     if(r.status==='empty')r.status='draft';
     r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
