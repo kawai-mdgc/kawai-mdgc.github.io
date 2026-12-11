@@ -859,7 +859,8 @@ function chartV2(r,m,col,sid){
   const W=300,H=100,L=26,Rr=20,T=14,B=18,lab=i=>((mo-1-(n-1-i))%12+12)%12+1;
   const head=`<div class="legend"><i></i>依頼件数（直近${n}か月）</div>`;
   let lo=0,hi=100,step=20;
-  if(have.length){const mx=Math.max(...have),mn=Math.min(...have);step=(mx-mn)>100?50:20;lo=Math.max(0,Math.floor((mn-step/2)/step)*step);hi=Math.ceil((mx+step/4)/step)*step;if(hi<=lo)hi=lo+step;}
+  if(have.length){const mx=Math.max(...have),mn=Math.min(...have),s0=(mx-mn)>100?50:20;
+    for(const st of [s0,50,100,200,500,1000,2000,5000,10000].filter(x=>x>=s0)){step=st;lo=Math.max(0,Math.floor((mn-step/2)/step)*step);hi=Math.ceil((mx+step/4)/step)*step;if(hi<=lo)hi=lo+step;if((hi-lo)/step<=6)break;}}   // 目盛りが多すぎる（7本を超える）ときは、刻みを大きくして、6区間までにする
   const y=q=>T+(H-T-B)*(1-(q-lo)/(hi-lo)),gap=(W-L-Rr)/(n-1),x=i=>L+gap*i+4;let g='';
   const kp=[0,1,2,3,4,5].filter(i=>slotPre(m,sid,i)).length;   // リリース前の月（左から連続）は、薄い帯に「リリース前」と書く
   if(kp>0)g+=`<rect x="${L}" y="${T}" width="${x(kp-1)+gap/2-L}" height="${H-T-B}" fill="#f1f2f4"/>${kp===1?(()=>{const cx=(L+x(0)+gap/2)/2,ch=[...'リリース前'],st=9,y0=(T+H-B)/2-st*(ch.length-1)/2+3;return ch.map((c,j)=>{const y=y0+j*st;return c==='ー'?`<line x1="${cx}" y1="${y-6.5}" x2="${cx}" y2="${y+0.5}" stroke="#8a8f98" stroke-width="1.1"/>`:`<text x="${cx}" y="${y}" font-size="8" font-weight="700" text-anchor="middle" fill="#8a8f98">${c}</text>`;}).join('');})():`<text x="${(L+x(kp-1)+gap/2)/2}" y="${(T+H-B)/2+3}" font-size="8" font-weight="700" text-anchor="middle" fill="#8a8f98" stroke="#f1f2f4" stroke-width="3" paint-order="stroke">リリース前</text>`}`;
@@ -874,9 +875,9 @@ function chartV2(r,m,col,sid){
 }
 /* 新デザインが1ページに収まるかを、画面に出さずに測る */
 /* 並べ方：「自動」は、縦並び（1列）を優先し、セクションの間が18px未満になるなら、横並び（2列／3件はコンパクトな1行ずつ）にする */
-const V2_FIXED=r=>({u:r.updLay==='stack'?'stack':'side',p:r.planLay==='stack'?'stack':'side',a:r.rowLay==='stack'?'stack':'side'});
+const V2_FIXED=r=>({u:'side',p:'side',a:'side'});   // 収まるかの判定は、いちばんコンパクトな並び（横並び）で行う。「縦並び」を選んでいても、収まらなければ、自動で横並びになる
 function v2Resolve(r){
-  const c={u:r.updLay||'auto',p:r.planLay||'auto',a:r.rowLay||'auto'};
+  const c={u:r.updLay==='side'?'side':'auto',p:r.planLay==='side'?'side':'auto',a:r.rowLay==='side'?'side':'auto'};   // 「縦並び」は、縦並びを優先（収まらなければ横並び）。「横並び」だけが、横に固定
   if(c.u!=='auto'&&c.p!=='auto'&&c.a!=='auto')return {u:c.u,p:c.p,a:c.a};
   const key='v2|'+bodyJson(r);if(LAYOUT_CACHE.has(key))return LAYOUT_CACHE.get(key);
   /* ゆとりのある並びから順に試す。足りないときは、下のセクション（④③）→ ② → ① の順にコンパクトにする */
@@ -1350,7 +1351,7 @@ function viewEdit(){
   const nShow=k=>{let l=0;r[k].forEach((x,i)=>{if(x.title||x.body)l=i+1;});return Math.min(3,Math.max(1,l,r['n_'+k]||0));};
   const lay=(kind)=>{const key={updates:'updLay',plans:'planLay',row:'rowLay'}[kind],v=r[key]||'auto',o=(a,b)=>`<option value="${a}"${v===a?' selected':''}>${b}</option>`;
     const name={updates:'今月のプロダクトアップデート',plans:'今後のアップデート予定',row:'直近の件数動向・広告動向'}[kind];
-    return `<div class="f sub"><label><span>${name}の並べ方</span></label><select data-lay="${key}">${kind==='row'?o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2列）')+o('stack','縦並び（1列）'):o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2件は2列、3件は1行ずつ）')+o('stack','縦並び（1列）')}</select></div>`;};
+    return `<div class="f sub"><label><span>${name}の並べ方</span></label><select data-lay="${key}">${kind==='row'?o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2列）')+o('stack','縦並び（1列）：収まらないときは、自動で横並び'):o('auto','自動（セクションの間が18px以上なら縦並び、足りなければ横並び）')+o('side','横並び（2件は2列、3件は1行ずつ）')+o('stack','縦並び（1列）：収まらないときは、自動で横並び')}</select></div>`;};
   const list=(kind,tl,bl)=>{const n=nShow(kind);return Array.from({length:n},(_,i)=>pair(kind,i,tl,bl,n>1)).join('')+(n<3?`<div class="sub"><button class="btn sm" data-add="${kind}">＋ ${kind==='updates'?'アップデート':'予定'}を追加する</button></div>`:'');};
   const pair=(kind,i,tl,bl,del)=>`<div class="${i?'sub':''}">${del?`<div style="text-align:right;margin-bottom:6px"><button class="btn sm" data-del="${kind}:${i}">この項目を削除</button></div>`:''}${inp(`${kind==='updates'?'アップデート':'予定'}${i+1} 見出し`,`${kind}.${i}.title`,tl,0)}${inp('本文',`${kind}.${i}.body`,bl,3)}</div>`;
   const cmo=Number(chartEnd(m).split('-')[1]);
