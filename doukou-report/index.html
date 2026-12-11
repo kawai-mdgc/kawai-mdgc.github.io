@@ -225,7 +225,7 @@ body:not(.authed) .login{display:grid}
 .pres.inl{position:static;display:inline-flex;vertical-align:middle;margin-left:14px;padding-left:8px}
 .pres.inl .pa{border-color:#fff}
 .pres .pa.me{outline:2px solid #2456d6;outline-offset:0}
-.pres .pa.away{filter:grayscale(1);opacity:.55}   /* タブを開いたままで、いま見ていない人は、グレー */
+.pres .pa.away{filter:grayscale(1);opacity:.55}   /* タブを開いたままで、いま見ていない人は、グレー（古い画面を開きっぱなしの人も、見ているか分からないので、グレー） */
 .pres .pa.more{background:#6b7280}
 .hc{position:relative;cursor:pointer;transition:transform .15s,box-shadow .15s,background .15s}
 .hc:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.14);background:#dedfd8}
@@ -550,10 +550,10 @@ function presHtml(m,id){
   const l=presence.filter(p=>p.month===m&&p.svc===id&&Date.now()-p.ts<150000);
   const mine=me&&me.email?me.email.toLowerCase():'';
   if(me&&ui.tab==='edit'&&ui.month===m&&ui.svc===id&&!l.some(p=>String(p.email||'').toLowerCase()===mine))l.unshift({name:me.name,photo:me.photo||'',email:mine,vis:isViewing()});   // 自分も、開いている間は出す（通信を待たずに）
-  l.sort((a,b)=>(a.vis===false)-(b.vis===false));   // 同じ人が複数のタブなら、見ているタブを優先
+  l.sort((a,b)=>(a.vis!==true)-(b.vis!==true));   // 同じ人が複数のタブなら、見ているタブを優先
   {const seen=new Set();for(let i=0;i<l.length;i++){const k=String(l[i].email||l[i].name).toLowerCase();if(seen.has(k))l.splice(i--,1);else seen.add(k);}}   // 同じ人が複数のタブで開いていても、1つだけ
   if(!l.length)return '';
-  const av=p=>`<span class="pa${mine&&String(p.email||'').toLowerCase()===mine?' me':''}${p.vis===false?' away':''}" title="${esc(p.name)}${mine&&String(p.email||'').toLowerCase()===mine?'（あなた）':''}">${p.photo?`<img src="${esc(p.photo)}" referrerpolicy="no-referrer" alt="">`:esc(initials(p.name))}</span>`;
+  const av=p=>`<span class="pa${mine&&String(p.email||'').toLowerCase()===mine?' me':''}${p.vis!==true?' away':''}" title="${esc(p.name)}${mine&&String(p.email||'').toLowerCase()===mine?'（あなた）':''}">${p.photo?`<img src="${esc(p.photo)}" referrerpolicy="no-referrer" alt="">`:esc(initials(p.name))}</span>`;
   return l.slice(0,3).map(av).join('')+(l.length>3?`<span class="pa more" title="${esc(l.slice(3).map(p=>p.name).join('、'))}">+${l.length-3}</span>`:'');
 }
 const paintPresence=()=>document.querySelectorAll('.pres').forEach(el=>{el.innerHTML=presHtml(el.dataset.pm,el.dataset.ps);});
