@@ -876,10 +876,16 @@ function chartV2(r,m,col,sid){
 /* 新デザインが1ページに収まるかを、画面に出さずに測る */
 /* 並べ方：「自動」は、縦並び（1列）を優先し、セクションの間が18px未満になるなら、横並び（2列／3件はコンパクトな1行ずつ）にする */
 const V2_FIXED=r=>({u:'side',p:'side',a:'side'});   // 収まるかの判定は、いちばんコンパクトな並び（横並び）で行う。「縦並び」を選んでいても、収まらなければ、自動で横並びになる
+/* CS担当ブロックの表示：このレポートで決めていればそれに従う。未設定なら、前月（さかのぼって最初に決めた月）を引き継ぐ。どこにも無ければ表示（ON） */
+function csShown(r,m,id){
+  if(typeof r.csOff==='boolean')return !r.csOff;
+  let q=m;for(let i=0;i<24;i++){q=prevMonth(q);const p=((S.reports||{})[q]||{})[id];if(p&&typeof p.csOff==='boolean')return !p.csOff;}
+  return true;
+}
 function v2Resolve(r){
   const c={u:r.updLay==='side'?'side':'auto',p:r.planLay==='side'?'side':'auto',a:r.rowLay==='side'?'side':'auto'};   // 「縦並び」は、縦並びを優先（収まらなければ横並び）。「横並び」だけが、横に固定
   if(c.u!=='auto'&&c.p!=='auto'&&c.a!=='auto')return {u:c.u,p:c.p,a:c.a};
-  const key='v2|'+bodyJson(r);if(LAYOUT_CACHE.has(key))return LAYOUT_CACHE.get(key);
+  const key='v2|'+(V2CTX?csShown(r,V2CTX.m,V2CTX.svc.id):1)+'|'+bodyJson(r);if(LAYOUT_CACHE.has(key))return LAYOUT_CACHE.get(key);
   /* ゆとりのある並びから順に試す。足りないときは、下のセクション（④③）→ ② → ① の順にコンパクトにする */
   const cand=[{u:'stack',p:'stack',a:'stack'},{u:'stack',p:'stack',a:'side'},{u:'stack',p:'side',a:'side'},{u:'side',p:'side',a:'side'}].filter(x=>(c.u==='auto'||x.u===c.u)&&(c.p==='auto'||x.p===c.p)&&(c.a==='auto'||x.a===c.a));
   const fixed=['u','p','a'].every(k=>c[k]!=='auto');
@@ -956,7 +962,7 @@ function pageV2Raw(svc,r,m,L){
       return stk?c+a:`<div class="row2">${c}${a}</div>`;})()}
     <div class="adv"><span class="bg">ワンポイント<br>アドバイス</span><p>${ph(r.advice,'入力してください')}</p></div>
     ${sec('運営者からのメッセージ',`<p class="mtx">${msg(r.message)}</p>`).replace('<section>','<section class="msgsec">')}
-    <div class="cr"><img src="${CHEKI2}" alt=""><div><div class="cap"><i></i>カスタマーサクセスの<b>手光/飯塚/留木</b>が作成しております！</div><div class="ct">管理画面の使い方や案件のことなど、お電話の際にお気軽にご相談ください。</div></div></div>
+    ${csShown(r,m,svc.id)?`<div class="cr"><img src="${CHEKI2}" alt=""><div><div class="cap"><i></i>カスタマーサクセスの<b>手光/飯塚/留木</b>が作成しております！</div><div class="ct">管理画面の使い方や案件のことなど、お電話の際にお気軽にご相談ください。</div></div></div>`:''}
    </div></div>`;
 }
 function pageHtml(svc,r,m,forceLay){
@@ -1361,7 +1367,7 @@ function viewEdit(){
       <div class="card"><h3>④ 直近の広告動向</h3>${inp('広告動向','ad',limitForKey(r,'ad'),5)}${lay('row')}</div>
       <div class="card"><h3>⑤ ワンポイントアドバイス <small>執筆：CS担当</small></h3>${inp('アドバイス','advice',limitForKey(r,'advice'),3)}</div>
       <div class="card"><h3>⑥ 運営者からのメッセージ <small>執筆：事業部長</small></h3>${inp('メッセージ','message',limitForKey(r,'message'),7)}</div>
-      <p class="note">CS担当の写真・クレジットは固定です（入力不要）。</p>`:`      <div class="card"><h3>③ 直近の件数動向・広告動向 <small>短ければ自動で横並び</small></h3>
+      <div class="card"><h3>⑦ CS担当の紹介 <small>ページ下部の写真・クレジット</small></h3><label class="sw"><input type="checkbox" id="csSw"${csShown(r,m,svc.id)?' checked':''}><i></i><span id="csLb">${csShown(r,m,svc.id)?'表示する（ON）':'表示しない（OFF）'}</span></label><p class="note" style="margin:8px 0 0">写真・クレジットの内容は固定です。切り替えた状態は、次の月にも引き継がれます（先月OFFなら、今月は最初からOFF）。</p></div>`:`      <div class="card"><h3>③ 直近の件数動向・広告動向 <small>短ければ自動で横並び</small></h3>
         ${inp('直近の件数動向','count',LIM.count,5)}${inp('直近の広告動向','ad',LIM.ad,5)}
         <div class="f"><label><span>レイアウト</span></label><select data-k="layout"><option value="auto">自動（余白が18px以下なら横並び）</option><option value="stack">すべて縦並び</option><option value="side">件数と広告動向を横並び</option><option value="side2">広告動向とアドバイスを横並び</option></select></div></div>
       <div class="card"><h3>④ ワンポイントアドバイス</h3>${inp('アドバイス','advice',LIM.advice,3)}</div>
@@ -1394,6 +1400,10 @@ ${tail}
   document.querySelectorAll('[data-lay]').forEach(el=>el.onchange=()=>{attach();r[el.dataset.lay]=el.value;if(r.status==='empty')r.status='draft';
     r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
     document.querySelectorAll('#fields .cnt').forEach(c=>{const k=c.dataset.f,l=limitForKey(r,k),n=len(k.split('.').reduce((o,x)=>o[x],r));c.textContent=cntText(n,l);c.className='cnt '+cntCls(n,l);});
+    if(V2(r))markV2(r);draw(svc,r,m);});
+  $('#csSw')?.addEventListener('change',e=>{attach();r.csOff=!e.target.checked;$('#csLb').textContent=e.target.checked?'表示する（ON）':'表示しない（OFF）';
+    if(r.status==='empty')r.status='draft';
+    r.updated=new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});save();
     if(V2(r))markV2(r);draw(svc,r,m);});
   const sel=$('[data-k=layout]');if(sel)sel.value=r.layout;
   document.querySelectorAll('#fields [data-k]').forEach(el=>el.oninput=el.onchange=ev=>{
